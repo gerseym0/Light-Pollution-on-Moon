@@ -1,0 +1,79 @@
+schema_version: 1
+note: "Пригодность = взвешенная линейная комбинация функций желательности (0..1) x жёсткие маски. Функция желательности кусочно-линейная: значение zero_at -> 0, one_at -> 1 (если zero_at > one_at - убывающая). ВСЕ пороги и веса ПРЕДВАРИТЕЛЬНЫ: калибровка и анализ чувствительности - этап 4."
+default_source: "экспертное допущение по обзору GIS-MCDM (Peña-Asensio et al. 2024, Acta Astronautica, arXiv:2406.19863) и Crawford 2015; ПРЕДВАРИТЕЛЬНО"
+
+object_types:
+  habitat:
+    grids: [equirectangular, north_polar, south_polar]
+    criteria:
+      - {layer: slope_mean_deg, zero_at: 10.0, one_at: 2.0, weight: 0.30, unit: deg}
+      - {layer: distance_to_shelters_km, zero_at: 100.0, one_at: 5.0, weight: 0.20, unit: km, note: "провалы и кандидаты в лавовые трубки как укрытия (Carrer et al. 2024)"}
+      - {layer: sky_view_fraction, zero_at: 1.0, one_at: 0.9, weight: 0.15, unit: fraction, note: "меньше открытого неба - меньше доза ГКЛ"}
+      - {layer: earth_visibility_fraction, zero_at: 0.0, one_at: 1.0, weight: 0.15, unit: fraction}
+      - {layer: rock_abundance_fraction, zero_at: 0.05, one_at: 0.005, weight: 0.20, unit: fraction}
+    hard_masks:
+      - {layer: slope_mean_deg, exclude_above: 15.0, unit: deg}
+      - {layer: copernican_mask, exclude_above: 0.5, unit: flag}
+      - {layer: distance_to_scarps_km, exclude_below: 15.0, unit: km, note: "молодые надвиги и лунотрясения (Watters et al. 2024, PSJ 5:22); ширина буфера - допущение"}
+      - {layer: psr_fraction, exclude_above: 0.5, unit: fraction, note: "жильё не в вечной тени (промпт 5.5)"}
+  spaceport:
+    grids: [equirectangular, north_polar, south_polar]
+    criteria:
+      - {layer: slope_mean_deg, zero_at: 6.0, one_at: 1.0, weight: 0.40, unit: deg}
+      - {layer: slope_std_deg, zero_at: 4.0, one_at: 0.5, weight: 0.25, unit: deg}
+      - {layer: rock_abundance_fraction, zero_at: 0.02, one_at: 0.002, weight: 0.35, unit: fraction}
+    hard_masks:
+      - {layer: slope_fraction_gt_10deg, exclude_above: 0.3, unit: fraction}
+      - {layer: copernican_mask, exclude_above: 0.5, unit: flag}
+  ilmenite_plant:
+    grids: [equirectangular]
+    criteria:
+      - {layer: tio2_wt_pct, zero_at: 3.0, one_at: 10.0, weight: 0.45, unit: wt_percent, note: "ильменит как сырьё для O2 (Crawford 2015)"}
+      - {layer: feo_filled_wt_pct, zero_at: 10.0, one_at: 18.0, weight: 0.20, unit: wt_percent}
+      - {layer: distance_to_pyroclastic_km, zero_at: 200.0, one_at: 10.0, weight: 0.15, unit: km, note: "стекло пирокластики - альтернативное сырьё"}
+      - {layer: slope_mean_deg, zero_at: 10.0, one_at: 3.0, weight: 0.20, unit: deg}
+    hard_masks:
+      - {layer: slope_mean_deg, exclude_above: 15.0, unit: deg}
+      - {layer: copernican_mask, exclude_above: 0.5, unit: flag}
+  helium3_field:
+    grids: [equirectangular]
+    criteria:
+      - {layer: helium3_ppb, zero_at: 6.0, one_at: 15.0, weight: 0.45, unit: ppb, note: "Fa & Jin 2007; харвестеры Interlune - ровные зрелые морские равнины"}
+      - {layer: mare_mask, zero_at: 0.0, one_at: 1.0, weight: 0.15, unit: flag}
+      - {layer: slope_mean_deg, zero_at: 5.0, one_at: 1.0, weight: 0.20, unit: deg}
+      - {layer: rock_abundance_fraction, zero_at: 0.02, one_at: 0.002, weight: 0.10, unit: fraction}
+      - {layer: regolith_proxy, zero_at: 0.8, one_at: 1.0, weight: 0.10, unit: index}
+    hard_masks:
+      - {layer: slope_fraction_gt_10deg, exclude_above: 0.1, unit: fraction}
+      - {layer: copernican_mask, exclude_above: 0.5, unit: flag}
+  metallurgy:
+    grids: [equirectangular]
+    criteria:
+      - {layer: alumina_wt_pct, zero_at: 24.0, one_at: 30.0, weight: 0.60, unit: wt_percent, note: "алюминий из анортозита высокогорий"}
+      - {layer: slope_mean_deg, zero_at: 10.0, one_at: 3.0, weight: 0.40, unit: deg}
+    hard_masks:
+      - {layer: slope_mean_deg, exclude_above: 15.0, unit: deg}
+      - {layer: copernican_mask, exclude_above: 0.5, unit: flag}
+  ice_mine:
+    grids: [north_polar, south_polar]
+    criteria:
+      - {layer: prp_cold_trap_fraction, zero_at: 0.0, one_at: 0.5, weight: 0.40, unit: fraction, note: "Tmax < 110 K (Paige et al. 2010)"}
+      - {layer: psr_fraction, zero_at: 0.0, one_at: 0.8, weight: 0.25, unit: fraction}
+      - {layer: prp_ice_stable_fraction, zero_at: 0.0, one_at: 0.8, weight: 0.20, unit: fraction}
+      - {layer: slope_mean_deg, zero_at: 25.0, one_at: 8.0, weight: 0.15, unit: deg}
+    hard_masks:
+      - {layer: slope_mean_deg, exclude_above: 30.0, unit: deg}
+  solar_power_polar:
+    grids: [north_polar, south_polar]
+    criteria:
+      - {layer: sun_visibility_max_fraction, zero_at: 0.4, one_at: 0.8, weight: 0.75, unit: fraction, note: "пики почти вечного освещения (Mazarico et al. 2011)"}
+      - {layer: slope_mean_deg, zero_at: 20.0, one_at: 5.0, weight: 0.25, unit: deg}
+    hard_masks:
+      - {layer: psr_fraction, exclude_above: 0.5, unit: fraction}
+  comms_relay:
+    grids: [equirectangular, north_polar, south_polar]
+    criteria:
+      - {layer: earth_visibility_fraction, zero_at: 0.5, one_at: 1.0, weight: 0.70, unit: fraction}
+      - {layer: slope_mean_deg, zero_at: 15.0, one_at: 3.0, weight: 0.30, unit: deg}
+    hard_masks:
+      - {layer: copernican_mask, exclude_above: 0.5, unit: flag}

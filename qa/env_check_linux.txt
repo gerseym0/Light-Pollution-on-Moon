@@ -1,0 +1,16 @@
+OK   python: 3.13.18 Linux-6.8.0-149-generic-x86_64-with-glibc2.35
+OK   module_versions: numpy=2.5.5, scipy=1.18.1, rasterio=1.5.2, pyproj=3.8.0, shapely=2.2.0, pyogrio=0.13.0, geopandas=1.2.0, pandas=3.1.1, numba=0.68.1, skimage=0.26.0, networkx=3.7, spiceypy=8.4.0, yaml=6.0.4, matplotlib=3.11.2
+OK   raster_drivers: rasterio GDAL 3.12.2, PROJ 9.8.1, drivers ok
+OK   vector_drivers: pyogrio GDAL 3.12.4, drivers ok
+OK   pds3_detached_label_float32: driver=PDS dtype=float32 nodata=-3.4028226550889045e+38 corner=-2.491931438446045 crs=PROJCS["SIMPLE_CYLINDRICAL MOON",GEOGCS["GCS_MOON",DATUM["D_
+OK   pds3_detached_label_int16_polar: driver=PDS dtype=int16 nodata=-32768.0 corner=1125 crs=PROJCS["POLAR_STEREOGRAPHIC MOON",GEOGCS["GCS_MOON",DATUM["D
+OK   pds3_embedded_label_wac: driver=PDS dtype=float32 nodata=-3.4028226550889045e+38 corner=-3.4028226550889045e+38 crs=PROJCS["EQUIRECTANGULAR MOON",GEOGCS["GCS_MOON",DATUM["D_MOO
+OK   pds3_embedded_label_63_bands: driver=PDS dtype=float32 nodata=-3.4028226550889045e+38 corner=0.23062269389629364 crs=PROJCS["EQUIRECTANGULAR MOON",GEOGCS["GCS_MOON",DATUM["D_MOO
+OK   pds4_xml_label_ghrm: driver=PDS4 dtype=float32 nodata=nan corner=90.2470703125 crs=ESRI:103881
+OK   bigtiff_kaguya_local: driver=GTiff dtype=float32 nodata=-3.4028226550889045e+38 corner=5.584144592285156 crs=GEOGCS["GCS_Moon_2000",DATUM["Moon_2000",SPHEROID["Moon_2000
+FAIL vsicurl_usgs_kaguya_header: RasterioIOError: CURL error: CONNECT tunnel failed, response 403
+OK   vsizip_shapefile_pits: features=278 geometry=Point
+OK   crs_codes: pyproj PROJ 9.8.1; IAU_2015:30100=Moon (2015) - Sphere / Ocentric; IAU_2015:30110=Moon (2015) - Sphere / Ocentric / Equirectangular, clon = 0; IAU_2015:30130=Moon (2015) - Sphere / Ocentric / North Polar; IAU_2015:30135=Moon (2015) - Sphere / Ocentric / South Polar
+OK   geopackage_crs: GeoPackage roundtrip ok for IAU_2015:30100
+OK   numba: numba 0.68.1 jit ok, threads=2
+OK   spice: Earth-Moon 366303 km at 2026-11-28T20:49:54 UTC, frames ['MOON_ME', 'MOON_PA'] ok

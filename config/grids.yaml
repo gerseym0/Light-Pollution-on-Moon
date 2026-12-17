@@ -1,0 +1,31 @@
+schema_version: 1
+body_radius_m:
+  value: 1737400
+  unit: m
+  source: "config/layers.yaml: conventions.body_radius_m"
+profiles:
+  prototype:
+    pixels_per_degree:
+      value: 16
+      unit: px_per_deg
+      source: "DECISIONS D-016"
+      note: "шаг 1895.2 m на экваторе; 128 ppd (SLDEM, GHRM) = 8x8, 512 ppd (Kaguya) = 32x32"
+  full:
+    pixels_per_degree:
+      value: 64
+      unit: px_per_deg
+      source: "DECISIONS D-016"
+      note: "шаг 473.8 m (~500 m по промпту 4.5); 128 ppd = 2x2, 512 ppd = 8x8"
+grids:
+  equirectangular:
+    crs: "IAU_2015:30110"
+    latitude_limit_deg: {value: 70, unit: deg, source: "покрытие WAC, Diviner GHRM (промпт 5.3)"}
+    west_longitude_deg: {value: -180, unit: deg, source: "DECISIONS D-005"}
+  north_polar:
+    crs: "IAU_2015:30130"
+    pole_latitude_deg: {value: 90, unit: deg, source: "центр проекции"}
+    boundary_latitude_deg: {value: 60, unit: deg, source: "промпт 5.3: полярные сетки от 60 до полюса, перекрытие 60-70"}
+  south_polar:
+    crs: "IAU_2015:30135"
+    pole_latitude_deg: {value: -90, unit: deg, source: "центр проекции"}
+    boundary_latitude_deg: {value: -60, unit: deg, source: "промпт 5.3"}

@@ -1,0 +1,844 @@
+schema_version: 1
+status: draft_stage1
+generated_on: "2026-11-28"
+inventory_method: "Метки PDS3/PDS4 прочитаны как текст, заголовки TIFF и DAF разобраны побайтно, значения проверены выборкой (stdlib + numpy в VM). Сверка через GDAL - после установки окружения (этап 00_inventory)."
+
+doi_status_legend:
+  label: "DOI или ссылка взяты из метки или README продукта"
+  web_verified: "проверено по сети 2026-11-28"
+  memory_unverified: "по памяти, обязательно проверить до METHODS.md и SOURCES.md"
+
+conventions:
+  body_radius_m:
+    value: 1737400
+    unit: m
+    source: "A_AXIS_RADIUS = 1737.4 km во всех метках; сфера IAU 2015 для Луны"
+    doi: null
+    note: "Сфера, поэтому планетографическая и планетоцентрическая широты совпадают"
+  reference_frame:
+    value: "MOON_ME (mean Earth / polar axis, DE421)"
+    source: "COORDINATE_SYSTEM_NAME в метках LOLA; moon_de440_250416.tf: MOON_ME -> MOON_ME_DE440_ME421"
+    note: "Для рендера использовать MOON_ME из SPICE - совместим с картами LOLA, WAC, Kaguya"
+  target_crs:
+    geographic: "IAU_2015:30100"
+    equirectangular: "IAU_2015:30110"
+    north_polar_stereographic: "IAU_2015:30130"
+    south_polar_stereographic: "IAU_2015:30135"
+    note: "Коды из раздела 5.3 промпта; проверить через pyproj после установки"
+  internal_longitude_domain:
+    value: "-180..180 east"
+    note: "Предварительно, DECISIONS D-005. Источники 0..360 переводятся на этапе 01_harmonize"
+  float_special_pixel_ceiling:
+    value: -1.0e+38
+    unit: same_as_data
+    source: "ISIS special pixels (CORE_NULL и saturation 0xFF7FFFFB..0xFF7FFFFF) и nodata Kaguya -3.4028e38 лежат ниже"
+    note: "Любое float-значение ниже порога - nodata"
+  wac_null_value:
+    value: "0xFF7FFFFB"
+    unit: float32_bit_pattern
+    source: "CORE_NULL во встроенных метках WAC"
+    note: "Также служебные 0xFF7FFFFC..0xFF7FFFFF (saturation) - считать nodata"
+
+layers:
+
+  sldem2015:
+    status: ok
+    path: data/raw/01_sldem2015/SLDEM2015_128_60S_60N_000_360_FLOAT.IMG
+    label: data/raw/01_sldem2015/SLDEM2015_128_60S_60N_000_360_FLOAT.LBL
+    format: "PDS3, отдельная метка, raw float32 LSB (PC_REAL)"
+    gdal_driver: PDS
+    size_bytes: 2831155200
+    size_check: "15360 x 46080 x 4 = 2831155200 - совпадает"
+    grid:
+      projection: simple_cylindrical
+      lines: 15360
+      samples: 46080
+      pixel_deg: 0.0078125
+      pixel_m: 236.901
+      north_edge_deg: 60.0
+      west_edge_deg: 0.0
+      registration: pixel
+      longitude_domain: "0..360"
+    quantity: "высота над сферой 1737.4 km"
+    unit: km
+    scale: 1.0
+    offset: 0.0
+    radius_offset_km: 1737.4
+    nodata: "не объявлено; в выборке не найдено"
+    label_range: [-8.717, 10.778]
+    observed_range_sample: [-8.537, 10.232]
+    coverage: "lat -60..60, все долготы"
+    role: [relief_slope_roughness, render_relief, terminator_shadows]
+    source: "LRO LOLA + SELENE TC, PDS LRO-L-LOLA-4-GDR-V1.0, SLDEM2015 V2.0"
+    reference: "Barker M.K. et al. 2016, Icarus 273, 346-355"
+    doi: "10.1016/j.icarus.2015.07.039"
+    doi_status: memory_unverified
+    credit: "NASA/GSFC/MIT LOLA team; JAXA/SELENE"
+    notes: "В DESCRIPTION метки ошибочно написано ~60 m; правильный шаг - MAP_SCALE 0.236901 km/pix (128 ppd). GDAL строит привязку из округлённого MAP_SCALE: сдвиг до 4 m (0.017 px) у краёв - принято как пренебрежимое (qa/inventory_report.md)"
+
+  lola_polar_dem:
+    status: ok
+    files:
+      north: data/raw/02_lola_polar_dem/LDEM_60N_240M.IMG
+      south: data/raw/02_lola_polar_dem/LDEM_60S_240M.IMG
+    labels:
+      north: data/raw/02_lola_polar_dem/LDEM_60N_240M.LBL
+      south: data/raw/02_lola_polar_dem/LDEM_60S_240M.LBL
+    format: "PDS3, отдельная метка, int16 LSB"
+    gdal_driver: PDS
+    size_check: "7760 x 7760 x 2 = 120435200 - совпадает для обоих"
+    grid:
+      projection: polar_stereographic
+      true_scale_latitude: "полюс"
+      lines: 7760
+      samples: 7760
+      pixel_m: 240
+      half_extent_m: 931200
+      center_offset_px: 3879.5
+      edge_mid_latitude_deg: 60.0
+      corner_latitude_deg: 48.49
+    quantity: "высота над сферой 1737400 m"
+    unit: m
+    scale: 0.5
+    offset: 0.0
+    radius_offset_m: 1737400.0
+    nodata: "не объявлено; DN -32768 в выборке нет"
+    label_range_dn: {north: [-12189, 12467], south: [-18253, 14049]}
+    product_version: {north: "V2.1 (до LRO_ES_45)", south: "V2.0 (до LRO_ES_54)"}
+    coverage: "60..90 по осям, до 48.5 по углам квадрата"
+    role: [relief_slope_roughness, render_relief_polar]
+    source: "LRO LOLA, PDS LRO-L-LOLA-4-GDR-V1.0"
+    reference: "Smith D.E. et al. 2017, Icarus 283, 70-91"
+    doi: "10.1016/j.icarus.2016.06.006"
+    doi_status: memory_unverified
+    credit: "NASA/GSFC/MIT LOLA team"
+    notes: "Ориентация осей (долгота 0 вниз для севера, вверх для юга) - проверить по известным кратерам на этапе 01_harmonize"
+
+  wac_tio2:
+    status: ok_with_stitching_rules
+    path_glob: data/raw/03_wac_tio2/WAC_TIO2_E350*.IMG
+    tiles: 8
+    format: "PDS3, метка встроена (1 запись), float32 LSB, BSQ"
+    gdal_driver: PDS
+    grid:
+      projection: equirectangular
+      pixels_per_degree: 76
+      pixel_m: 398.991
+      tile_extent_deg: "90 по долготе x 70 по широте"
+      north_tiles_lines: 5321
+      south_tiles_lines: 5321
+      samples_0450_tiles: 6841
+      samples_other_tiles: 6840
+      north_tiles_north_edge_deg: 70.013158
+      south_tiles_south_edge_deg: -70.013158
+      longitude_domain: "0..360"
+    stitching_rules:
+      - "Северные тайлы: строка 1 (центр 70.0066 N) целиком NULL - отбросить"
+      - "Южные тайлы: строка 5321 лежит южнее 70 S - отбросить или маскировать"
+      - "Тайлы 0450: столбец 6841 перекрывает первый столбец тайла 1350 - отбросить"
+    quantity: "TiO2, вес.%"
+    unit: wt_percent
+    scale: 1.0
+    offset: 0.0
+    nodata: "CORE_NULL 0xFF7FFFFB"
+    below_detection_value: 1.0
+    below_detection_note: "<2 вес.% записано как 1 (метка); в выборке это 54-81% пикселей тайла"
+    observed_range_sample: [1.0, 39816.9]
+    observed_p99: 9.3
+    outlier_note: "Выбросы до ~4e4 вес.% - артефакты; правило отсечения нужно (предложение: >20 вес.% -> nodata, проверить по Sato 2017)"
+    coverage: "lat -70..70, все долготы"
+    role: [ilmenite_resource, helium3_model]
+    source: "LROC WAC 321/415 nm, PDS LRO-L-LROC-5-RDR-V1.0, v1.2"
+    reference: "Sato H. et al. 2017, Icarus 296, 216-238"
+    doi: "10.1016/j.icarus.2017.06.013"
+    doi_status: memory_unverified
+    credit: "NASA/GSFC/Arizona State University"
+
+  kaguya_feo:
+    status: ok
+    path: data/raw/04_kaguya/Lunar_Kaguya_MIMap_MineralDeconv_FeOWeightPercent_50N50S.tif
+    remote_url: "https://planetarymaps.usgs.gov/mosaic/Lunar_MI_mineral_maps/Lunar_Kaguya_MIMap_MineralDeconv_FeOWeightPercent_50N50S.tif"
+    format: "BigTIFF, без сжатия, по одной строке на strip, float32"
+    gdal_driver: GTiff
+    size_bytes: 37749555925
+    integrity: "таблица StripOffsets: 51200 strips подряд, конец последнего = размер файла; выборка 21 строки - данные на всех широтах"
+    grid:
+      projection: geographic
+      lines: 51200
+      samples: 184320
+      pixel_deg: 0.001953125
+      pixel_m_equator: 59.2
+      north_edge_deg: 50.0
+      west_edge_deg: -180.0
+      longitude_domain: "-180..180"
+      geokeys: "GCS_Moon_2000, сфера 1737400 m"
+    quantity: "FeO, вес.%"
+    unit: wt_percent
+    nodata: -3.4028226550889045e+38
+    observed_range_sample: [-0.399, 5778.4]
+    observed_median: 6.8
+    outlier_note: "Отрицательные и >100 вес.% - артефакты деконволюции; правило отсечения определить по документации продукта"
+    read_strategy: "Только построчно; уменьшение блочным средним до рабочего шага требует полного прохода ~37.7 ГБ"
+    documentation: "data/raw/04_kaguya/Lemelin2016_LPSC2994.pdf (скачан 2026-11-28); USGS: подробности ограничений обещаны в будущей публикации"
+    usage_terms: "JAXA: кредит ©JAXA/SELENE, условия http://jda.jaxa.jp/en/service.php"
+    coverage: "lat -50..50, все долготы"
+    role: [feo_resource, al2o3_anorthosite_regression, ilmenite_support]
+    source: "SELENE Multiband Imager, USGS Astrogeology mosaic"
+    reference: "Lemelin M. et al. 2016, LPSC 47 #2994 (карты MI 512 ppd); метод - Lemelin et al. 2015, JGR Planets 120, 869-887"
+    doi: "10.1002/2014JE004778"
+    doi_status: memory_unverified
+    credit: "JAXA/SELENE; Lemelin et al.; USGS Astrogeology"
+
+  kaguya_omat:
+    status: ok
+    path: data/raw/04_kaguya/Lunar_Kaguya_MIMap_MineralDeconv_OpticalMaturityIndex_50N50S.tif
+    remote_url: "https://planetarymaps.usgs.gov/mosaic/Lunar_MI_mineral_maps/Lunar_Kaguya_MIMap_MineralDeconv_OpticalMaturityIndex_50N50S.tif"
+    format: "BigTIFF, без сжатия, по одной строке на strip, float32"
+    gdal_driver: GTiff
+    size_bytes: 37749555925
+    integrity: "как у FeO: структура полная, данные на всех широтах"
+    grid: same_as_kaguya_feo
+    quantity: "OMAT (оптическая зрелость), безразмерный"
+    unit: dimensionless
+    nodata: -3.4028226550889045e+38
+    observed_range_sample: [0.0, 35.9]
+    observed_median: 0.166
+    outlier_note: "Нули 0.5-4% пикселей строки и значения >1 - выяснить по документации (тени/артефакты)"
+    coverage: "lat -50..50, все долготы"
+    role: [helium3_model, maturity]
+    source: "SELENE Multiband Imager, USGS Astrogeology mosaic"
+    reference: "Lemelin M. et al. 2016, LPSC 47 #2994"
+    doi: null
+    doi_status: memory_unverified
+    credit: "JAXA/SELENE; Lemelin et al.; USGS Astrogeology"
+
+  pyroclastic_deposits:
+    status: REJECTED_wrong_body
+    path: data/raw/05_pyroclastic/Shapefiles.zip
+    finding: "MD5 c9159bfce9a2eba4f0b4ab80c0770d24 совпадает с Zenodo 8200052 - пирокластика МЕРКУРИЯ (Leon-Dasi et al. 2023, Deep Learning Investigation of Mercury's Explosive Volcanism). Имена Havu, Bitin, Ular, Sarpa - меркурианские факулы."
+    contents: "114 shp без .prj: 36 жерл + 20 групп (по 2 варианта: deposit и original) + 2 именованных"
+    missing: "Vent_catalogue.xlsx отсутствует (его нет и на Zenodo)"
+    doi: "10.5281/zenodo.8200052"
+    doi_status: web_verified
+    replacement_candidates:
+      - "Геологическая карта (слой 12): единица Id (Imbrian Dark Mantle, пирокластика) и EIp (плато с тёмными мантийными отложениями)"
+      - "Каталог лунных LPD (Gaddis et al. 2003, Icarus 161, 262-280, doi 10.1016/S0019-1035(02)00036-2; Gustafson et al. 2012, JGR) - GIS-версию нужно найти"
+    role_if_replaced: [glass_resource, ilmenite_support]
+    decision: "D-003: заменён единицами Id и EIp геологической карты; открытого GIS-каталога лунных LPD не найдено (2026-11-28)"
+
+  lola_illumination:
+    status: ok
+    files:
+      psr_north: data/raw/06_lola_illumination/LPSR_65N_240M_201608.IMG
+      psr_south: data/raw/06_lola_illumination/LPSR_65S_240M_201608.IMG
+      sun_visibility_north: data/raw/06_lola_illumination/AVGVISIB_65N_240M_201608.IMG
+      sun_visibility_south: data/raw/06_lola_illumination/AVGVISIB_65S_240M_201608.IMG
+      earth_visibility_north: data/raw/06_lola_illumination/AVGVISIB_65N_240M_201608_EARTH.IMG
+      earth_visibility_south: data/raw/06_lola_illumination/AVGVISIB_65S_240M_201608_EARTH.IMG
+    format: "PDS3, отдельные метки, int16 LSB"
+    gdal_driver: PDS
+    grid:
+      projection: polar_stereographic
+      lines: 6420
+      samples: 6420
+      pixel_m: 240
+      half_extent_m: 770400
+      center_offset_px: 3209.5
+      edge_mid_latitude_deg: 65.0
+      corner_latitude_deg: 55.2
+    psr:
+      quantity: "флаг вечной тени 0/1"
+      scale: 0.000025
+      offset: 0.5
+      dn_values: [-20000, 20000]
+    sun_visibility:
+      quantity: "средняя доля времени освещённости Солнцем 0..1"
+      scale: 0.00004
+      offset: 0.0
+      observed_max: {north: 0.846, south: 0.762}
+    earth_visibility:
+      quantity: "средняя доля времени видимости диска Земли 0..1"
+      scale: 0.00004
+      offset: 0.0
+    nodata: "не объявлено"
+    dem_basis: "LDEM_65N/S_240M, данные LOLA до 2013-07-18"
+    coverage: "65..90 по осям, до 55.2 по углам"
+    role: [ice_mine_mask, polar_energy, communications]
+    source: "LRO LOLA, PDS LRO-L-LOLA-4-GDR-V1.0, V1.05"
+    reference: "Mazarico E. et al. 2011, Icarus 211, 1066-1081"
+    doi: "10.1016/j.icarus.2010.10.030"
+    doi_status: memory_unverified
+    credit: "NASA/GSFC LOLA team"
+
+  diviner_ghrm_tbol:
+    status: ok
+    path: data/raw/07_diviner_ghrm/dghrm_tbol_sam_70s70n_tif.tif
+    label: data/raw/07_diviner_ghrm/dghrm_tbol_sam_70s70n_tif.xml
+    format: "PDS4 + GeoTIFF, массив float32 LSB со смещения 143855"
+    gdal_driver: "GTiff (или PDS4)"
+    size_check: "17920 x 46080 x 4 + 143855 = 3303158255 - совпадает"
+    grid:
+      projection: equirectangular
+      lines: 17920
+      samples: 46080
+      pixel_deg: 0.0078125
+      pixel_m: 236.901
+      north_edge_deg: 70.0
+      west_edge_deg: -180.0
+      longitude_domain: "-180..180"
+    quantity: "болометрическая температура в полночь с поправкой на уклон"
+    unit: K
+    unit_note: "Единица в XML не указана; K следует из названия и диапазона"
+    nodata: NaN
+    observed_range_sample: [57.2, 174.5]
+    observed_median: 97.3
+    coverage: "lat -70..70, все долготы"
+    role: [thermal_environment, regolith_thermophysics]
+    source: "LRO Diviner, PDS4 urn:nasa:pds:lro_diviner_derived1:data_derived_ghrm, v1.0 (2023-09-28)"
+    reference: "Powell T.M. et al. 2023 (GHRM); Williams J.-P. et al. 2017, Icarus 283, 300-325"
+    doi: "10.1016/j.icarus.2016.08.012"
+    doi_status: memory_unverified
+    credit: "NASA/GSFC/UCLA Diviner team"
+
+  diviner_ghrm_rock_abundance:
+    status: ok
+    path: data/raw/07_diviner_ghrm/dghrm_ra_sam_70s70n_tif.tif
+    label: data/raw/07_diviner_ghrm/dghrm_ra_sam_70s70n_tif.xml
+    format: "PDS4 + GeoTIFF, float32"
+    gdal_driver: "GTiff (или PDS4)"
+    grid: same_as_diviner_ghrm_tbol
+    quantity: "каменистость - доля площади, покрытая камнями (подтверждено заголовком XML)"
+    unit: fraction
+    nodata: NaN
+    nan_fraction_sample: 0.0017
+    nan_note: "NaN сосредоточены у краёв +-70 (2-4% строки)"
+    observed_range_sample: [0.0, 0.397]
+    observed_median: 0.0027
+    coverage: "lat -70..70"
+    role: [spaceport_hazard, regolith_thickness_proxy, fresh_crater_proxy]
+    source: "LRO Diviner, PDS4 GHRM v1.0"
+    reference: "Powell T.M. et al. 2023 (GHRM); Bandfield J.L. et al. 2011, JGR 116, E00H02"
+    doi: "10.1029/2011JE003866"
+    doi_status: memory_unverified
+    credit: "NASA/GSFC/UCLA Diviner team"
+
+  diviner_polar_resources:
+    status: ok
+    files:
+      north: data/raw/08_diviner_prp/dlre_prp_north.tab
+      south: data/raw/08_diviner_prp/dlre_prp_south.tab
+    format: "ASCII, фиксированная длина записи 210 байт, CRLF, 1 строка заголовка; 15 столбцов через запятую"
+    rows: 2880000
+    geometry: "треугольная сетка, вершины в км в лунной системе; центр треугольника - lon/lat/alt"
+    columns: [tri1_x, tri1_y, tri1_z, tri2_x, tri2_y, tri2_z, tri3_x, tri3_y, tri3_z, tri_clon, tri_clat, tri_calt, temp_avg, temp_max, ice_depth]
+    units: {coordinates: km, angles: deg, temp_avg: K, temp_max: K, ice_depth: m}
+    temp_avg_note: "годовая средняя на глубине 2 см"
+    temp_max_note: "годовой максимум на поверхности"
+    ice_depth_invalid: -999.0
+    ice_depth_note: "-999 если глубина устойчивости льда > 2.8738 m; 0 - лёд устойчив на поверхности"
+    coverage: "квадрат +-300 km от полюса: |lat| 75.9..89.0"
+    observed_sample: "Tmax 39..344 K; Tmax<110 K у 2.2% (N) и 3.7% (S) треугольников"
+    read_strategy: "потоково, фиксированные смещения столбцов"
+    role: [ice_mine_suitability, cold_traps]
+    source: "LRO Diviner, PDS LRO-L-DLRE-5-PRP-V2.0 (2018-02-21)"
+    reference: "Paige D.A. et al. 2010, Science 330, 479-482"
+    doi: "10.1126/science.1187726"
+    doi_status: memory_unverified
+    credit: "NASA/GSFC/UCLA Diviner team"
+
+  robbins_craters:
+    status: DROPPED_unavailable
+    decision: "D-015: недоступен (astropedia не резолвится, резервный сервер не отдал файл); модель без Robbins"
+    target_directory: data/raw/09_craters_robbins
+    download_url: "https://astropedia.astrogeology.usgs.gov/download/Moon/Research/Craters/lunar_crater_database_robbins_2018"
+    download_size_note: "USGS указывает 93 MB"
+    attempt_2026_11_28: "astropedia.astrogeology.usgs.gov не резолвится (DNS) - хост выведен из работы"
+    fallback_url: "https://pdsimage2.wr.usgs.gov/Individual_Investigations/moon_lro.kaguya_multi_craterdatabase_robbins_2018/data/lunar_crater_database_robbins_2018.csv"
+    fallback_note: "имя файла не подтверждено листингом; если недоступно - работаем без Robbins (D-011)"
+    landing_page: "https://astrogeology.usgs.gov/search/map/moon_crater_database_v1_robbins"
+    present: "только collection_data_inventory.csv/.xml (PDS4-коллекция moon_lro.kaguya_multi_craterdatabase_robbins_2018)"
+    fallback: "уклоны + каменистость Diviner (как предусмотрено промптом)"
+    reference: "Robbins S.J. 2019, JGR Planets 124, 871-892"
+    doi: "10.1029/2018JE005592"
+    doi_status: memory_unverified
+
+  lroc_pits:
+    status: ok
+    path: data/raw/10_lroc_pits/LUNAR_PIT_LOCATIONS_360.ZIP
+    member: LUNAR_PIT_LOCATIONS_360.SHP
+    format: "ESRI Shapefile в zip (точки), читать через /vsizip/"
+    crs: "GEOGCS Moon 2000, сфера 1737400 m (.prj)"
+    features: 278
+    extent: "lat -78.06..72.47, lon 0.7..351.5"
+    longitude_domain: "0..360"
+    key_fields: [Name, Terrain, Type, HostFeatur, Latitude, Longitude, InMaxDiam, InMinDiam, Depth_Num, EntryRamp, Overhang]
+    role: [shelter_candidates]
+    source: "LROC pit atlas"
+    reference: "Wagner R.V., Robinson M.S. 2021, LPSC 52 #2530"
+    url: "https://www.hou.usra.edu/meetings/lpsc2021/pdf/2530.pdf"
+    doi: null
+    doi_status: label
+    credit: "NASA/GSFC/Arizona State University"
+
+  lroc_polar_scarps:
+    status: ok
+    path: data/raw/11_lroc_scarps/POLAR_SCARP_LOCATIONS_360.ZIP
+    member: POLAR_SCARP_LOCATIONS_360.SHP
+    format: "ESRI Shapefile в zip (точки)"
+    crs: "GCS_Moon_2000 (.prj)"
+    features: 48
+    extent: "lat -86.28..87.59 (только |lat| >= 65)"
+    longitude_domain: "0..360"
+    key_fields: [NAME, LAT, LON, INDORCLUST]
+    geometry_limit: "точки, а не линии разломов - буфер строится от точки"
+    role: [seismic_hazard_buffer]
+    source: "LROC polar lobate scarps"
+    reference: "Watters T.R. et al. 2015, Geology 43(10), 851-854 (цитирование по README); риск - Watters et al. 2024, PSJ 5:22"
+    doi: "10.1130/G37120.1"
+    doi_status: label
+    credit: "NASA/GSFC/Arizona State University; Smithsonian"
+
+  geologic_map:
+    status: ok
+    path: data/raw/12_geologic_map/Unified_Geologic_Map_of_the_Moon_GIS_v2.zip
+    members:
+      units: Unified_Geologic_Map_of_the_Moon_GIS/Lunar_GIS/Shapefiles/GeoUnits.shp
+      contacts: Unified_Geologic_Map_of_the_Moon_GIS/Lunar_GIS/Shapefiles/GeoContacts.shp
+      linear_features: Unified_Geologic_Map_of_the_Moon_GIS/Lunar_GIS/Shapefiles/Linear_Features.shp
+      unit_descriptions: Unified_Geologic_Map_of_the_Moon_GIS/Lunar_GIS/Symbol_LayerDefinitions/Unified_Geologic_Map_of_the_Moon_DOMU_descriptions.csv
+    format: "zip: шейпфайлы + File Geodatabase"
+    crs: "Moon2000 Equidistant Cylindrical, clon 0, метры (.prj)"
+    features_units: 12247
+    unit_classes: 49
+    unit_field: FIRST_Unit
+    dark_mantle_units: [Id, EIp]
+    scale: "1:5000000"
+    role: [mare_mask, dark_mantle_pyroclastics, feo_estimate_50_70]
+    source: "USGS Astrogeology, Version 2 (2020-03-02)"
+    reference: "Fortezzo C.M., Spudis P.D., Harrel S.L. 2020, LPSC 51 #2760"
+    url: "https://astrogeology.usgs.gov/search/map/Moon/Geology/Unified_Geologic_Map_of_the_Moon"
+    doi: null
+    doi_status: label
+    credit: "USGS Astrogeology Science Center; LPI; SD Mines; NASA PDART"
+
+  wac_hapke_reflectance:
+    status: ok_with_stitching_rules
+    path_glob: data/raw/13_wac_hapke/WAC_HAPKE_{643NM,566NM,415NM}_E350*.IMG
+    tiles: 24
+    format: "PDS3, метка встроена (1 запись), float32 LSB"
+    gdal_driver: PDS
+    grid:
+      projection: equirectangular
+      pixels_per_degree: 76
+      pixel_m: 398.991
+      samples_per_tile: 6840
+      north_tiles_lines: 5321
+      south_tiles_lines: 5320
+      north_tiles_north_edge_deg: 70.013158
+      south_tiles_south_edge_deg: -70.0
+      longitude_domain: "0..360"
+    stitching_rules:
+      - "Северные тайлы: строка 1 (центр 70.0066 N) целиком NULL - отбросить; после этого N и S стыкуются на экваторе без перекрытия"
+    quantity: "медианная мозаика, фотометрически нормированная к i = g = 60, e = 0 по картам Hapke"
+    radiometric_quantity_note: "I/F или REFF - уточнить по RDRSIS; медиана 643 nm ~0.04 указывает на I/F (radiance factor)"
+    unit: dimensionless
+    nodata: "CORE_NULL 0xFF7FFFFB"
+    observed_median: {nm643: 0.039, nm566: 0.034, nm415: 0.023}
+    invalid_note: "единичные нули и отрицательные (десятки на тайл) - nodata"
+    rgb_mapping: {R: 643, G: 566, B: 415}
+    documentation: "data/raw/13_wac_hapke/RDRSIS.PDF (скачан 2026-11-28, 2528722 байт)"
+    coverage: "lat -70..70"
+    role: [render_albedo_color, emission_regolith_albedo]
+    source: "LROC WAC, PDS LRO-L-LROC-5-RDR-V1.0, v1.2"
+    reference: "Sato H. et al. 2017 (по метке: SATOETAL2017)"
+    doi: null
+    doi_status: label
+    credit: "NASA/GSFC/Arizona State University"
+
+  wac_hapke_parameters:
+    status: ok_with_discrepancy
+    path: data/raw/14_hapke_params/WAC_HAPKEPARAMMAP_7BAND.IMG
+    readme: data/raw/14_hapke_params/WAC_HAPKEPARAMMAP_README.TXT
+    format: "PDS3, метка встроена (5 записей x 1440 байт), float32 LSB, BSQ, 63 канала"
+    gdal_driver: PDS
+    grid:
+      projection: equirectangular
+      lines: 140
+      samples: 360
+      pixel_deg: 1.0
+      north_edge_deg: 70.0
+      west_edge_deg: 0.0
+      longitude_domain: "0..360"
+    band_order: "9 параметров (w, b, c, Bc0, hc, Bs0, hs, theta, phi) x 7 каналов (321, 360, 415, 566, 604, 643, 689 nm); канал k параметра p = 9*k + p"
+    observed_643nm: {w: [0.172, 0.645], b: [0.160, 0.304], c: [-0.249, 1.199], Bs0: [1.466, 2.212], hs: [0.0, 0.2], theta_deg: 23.657, Bc0: 0.0, hc: 1.0, phi: 0.0}
+    discrepancies:
+      - "FILE_RECORDS = 145 учитывает один канал; фактический размер 7200 + 63*140*360*4 = 12708000 - совпадает с файлом"
+      - "README: phi fixed at 1.0; в данных phi = 0.0 везде. При phi = 0 коэффициент пористости K = 1 - проверить по Sato et al. 2014"
+    role: [render_photometry]
+    source: "LROC WAC, PDS LRO-L-LROC-5-RDR-V1.0, v1.1"
+    reference: "Sato H., Robinson M.S., Hapke B., Denevi B.W., Boyd A.K. 2014, JGR Planets 119, 1775-1805"
+    doi: "10.1002/2013JE004580"
+    doi_status: label
+    credit: "NASA/GSFC/Arizona State University"
+
+  lola_normal_albedo:
+    status: ok
+    files:
+      north: data/raw/15_lola_albedo/LDAM_50N_1000M_FLOAT.IMG
+      south: data/raw/15_lola_albedo/LDAM_50S_1000M_FLOAT.IMG
+    format: "PDS3, отдельные метки, float32 LSB"
+    gdal_driver: PDS
+    size_check: "2532 x 2532 x 4 = 25644096 - совпадает"
+    grid:
+      projection: polar_stereographic
+      lines: 2532
+      samples: 2532
+      pixel_m: 1000
+      half_extent_m: 1266000
+      center_offset_px: 1265.5
+    quantity: "нормальное альбедо на 1064 nm"
+    unit: dimensionless
+    nodata: "не объявлено; нулей и NaN нет"
+    observed_range: {north: [0.149, 0.569], south: [0.156, 0.577]}
+    coverage: "50..90"
+    role: [render_albedo_polar_above_70]
+    calibration_plan: "перевод к шкале WAC 643 nm регрессией по зоне перекрытия 50-70"
+    source: "LRO LOLA, PDS LRO-L-LOLA-4-GDR-V1.0"
+    reference: "Lemelin M. et al. 2016, Icarus 273, 315-328 (по метке: LEMELINETAL2016)"
+    doi: "10.1016/j.icarus.2016.02.006"
+    doi_status: memory_unverified
+    credit: "NASA/GSFC LOLA team"
+
+  spice_kernels:
+    status: ok
+    files:
+      spk: data/raw/16_spice/de440s.bsp
+      moon_orientation: data/raw/16_spice/moon_pa_de440_200625.bpc
+      moon_frames: data/raw/16_spice/moon_de440_250416.tf
+      pck: data/raw/16_spice/pck00011.tpc
+      leapseconds: data/raw/16_spice/naif0012.tls
+    coverage:
+      de440s: "1849-12-26 .. 2150-01-22 (тела 1-10, 199, 299, 301, 399)"
+      moon_pa_de440: "1549-12-31 .. 2650-01-25 (фрейм 31008 MOON_PA_DE440)"
+    frames: "MOON_ME -> MOON_ME_DE440_ME421 -> MOON_PA_DE440"
+    leapseconds_note: "naif0012 - последняя секунда 2017-01-01; для дат 2026-2027 актуальность сверить с IERS Bulletin C"
+    radii: {moon_km: 1737.4, earth_km: [6378.1366, 6378.1366, 6356.7519]}
+    role: [render_geometry]
+    reference: "Park R.S. et al. 2021, AJ 161:105 (DE440); Acton C.H. 1996, PSS 44, 65-70 (SPICE)"
+    doi: "10.3847/1538-3881/abd414"
+    doi_status: memory_unverified
+    credit: "NASA/JPL-Caltech NAIF"
+
+  lava_tube_evidence:
+    status: ok_low_weight
+    files:
+      lines: data/raw/17_grail_lavatubes/Lines.zip
+      points: data/raw/17_grail_lavatubes/Points.zip
+      polygons: data/raw/17_grail_lavatubes/Polygons.zip
+      pits_duplicate: data/raw/17_grail_lavatubes/Pit-locations.zip
+    format: "ESRI Shapefile в zip, экспорт LROC QuickMap"
+    crs: "GEOGCS UNK, сфера 1737400 m, градусы (.prj)"
+    longitude_domain: "-180..180 (в отличие от слоёв 10 и 11)"
+    contents:
+      lines: "38 линий: широкие извилистые борозды (нумерация Hurwitz et al. 2013) и цепочки провалов (Sauro et al. 2020)"
+      points: "21 точка: Hong & Yi 2022, Kaku et al. 2017, Le Corre et al. 2025, Williams & Montesi 2025, Carrer et al. 2024"
+      polygons: "11 полигонов гравитационных аномалий: Chappaz et al. 2017, Zhu et al. 2024"
+      pits_duplicate: "278 точек - копия каталога LROC (слой 10); не использовать, мастер - слой 10"
+    role: [shelter_candidates_low_weight]
+    source: "Losarcos J.M., Dombard A. 2026, Current Evidence of Lunar Lava Tubes and Associated Surface Features, Zenodo v1.0"
+    doi: "10.5281/zenodo.20516852"
+    doi_status: web_verified
+    license: "CC BY 4.0"
+    credit: "Losarcos & Dombard (UIC), CC BY 4.0"
+
+  lroc_mare_boundaries:
+    status: ok_downloaded_2026-11-28
+    target_directory: data/raw/18_lroc_mare
+    files: [LROC_GLOBAL_MARE_180.ZIP, LROC_GLOBAL_MARE_README.TXT]
+    download_base: "https://pds.lroc.im-ldi.com/data/LRO-L-LROC-5-RDR-V1.0/LROLRC_2001/EXTRAS/SHAPEFILE/LROC_GLOBAL_MARE/"
+    format: "ESRI Shapefile в zip (полигоны), IAU Moon 2000, долготы -180..180"
+    coverage: "65N..65S"
+    fields: [MARE_NAME, PERIMTR_KM, AREA_KM]
+    role: [mare_mask, helium3_field_suitability]
+    reason: "Точнее маски морей по геологической карте 1:5 млн"
+    reference: "Nelson D.M. et al. 2014, LPSC 45 #2861"
+    doi: null
+    doi_status: web_verified
+    credit: "NASA/GSFC/Arizona State University"
+
+  lroc_copernican_craters:
+    status: ok_downloaded_2026-11-28
+    target_directory: data/raw/19_lroc_copernican_craters
+    files: [COPERNICAN_CRATERS_180.ZIP, COPERNICAN_CRATERS_README.TXT]
+    download_base: "https://pds.lroc.im-ldi.com/data/LRO-L-LROC-5-RDR-V1.0/LROLRC_2001/EXTRAS/SHAPEFILE/COPERNICAN_CRATERS/"
+    format: "ESRI Shapefile в zip (полигоны), IAU Moon 2000, долготы -180..180"
+    coverage: "60N..60S"
+    content: "кратеры коперниканского возраста (<1.1 млрд лет) диаметром >10 km; самые молодые - лучевые, OMAT > 0.22"
+    fields: [DIAM_KM, X_COORD, Y_COORD, COMMENTS, NAME]
+    role: [fresh_crater_hard_mask]
+    reference: "Ravi S., Mahanti P., Meyer H., Robinson M.S. 2016, AGU Fall Meeting"
+    doi: null
+    doi_status: web_verified
+    credit: "NASA/GSFC/Arizona State University"
+
+  lroc_lobate_scarps_global:
+    status: ok_downloaded_2026-11-28
+    target_directory: data/raw/11_lroc_scarps
+    files: [LOBATE_SCARPS_180.ZIP, LOBATE_SCARPS_README.TXT]
+    download_base: "https://pds.lroc.im-ldi.com/data/LRO-L-LROC-5-RDR-V1.0/LROLRC_2001/EXTRAS/SHAPEFILE/LOBATE_SCARPS/"
+    format: "ESRI Shapefile в zip (линии), IAU Moon 2000, долготы -180..180"
+    coverage: "60N..60S (полярные - слой lroc_polar_scarps)"
+    role: [seismic_hazard_buffer]
+    reason: "Слой 11 покрывает только полюса и только точками; этот - линии в поясе +-60"
+    reference: "Nelson D.M. et al. 2014, LPSC 45 #2861"
+    doi: null
+    doi_status: web_verified
+    credit: "NASA/GSFC/Arizona State University; Smithsonian"
+
+environment_check:
+  report_directory: qa
+  required_raster_drivers: [GTiff, PDS, PDS4]
+  required_vector_drivers: [ESRI Shapefile, GPKG]
+  raster_samples:
+    - name: pds3_detached_label_float32
+      path: data/raw/01_sldem2015/SLDEM2015_128_60S_60N_000_360_FLOAT.LBL
+      expected_shape: [15360, 46080]
+      expected_band_count: 1
+    - name: pds3_detached_label_int16_polar
+      path: data/raw/02_lola_polar_dem/LDEM_60S_240M.LBL
+      expected_shape: [7760, 7760]
+      expected_band_count: 1
+    - name: pds3_embedded_label_wac
+      path: data/raw/13_wac_hapke/WAC_HAPKE_643NM_E350N0450.IMG
+      expected_shape: [5321, 6840]
+      expected_band_count: 1
+    - name: pds3_embedded_label_63_bands
+      path: data/raw/14_hapke_params/WAC_HAPKEPARAMMAP_7BAND.IMG
+      expected_shape: [140, 360]
+      expected_band_count: 63
+    - name: pds4_xml_label_ghrm
+      path: data/raw/07_diviner_ghrm/dghrm_tbol_sam_70s70n_tif.xml
+      expected_shape: [17920, 46080]
+      expected_band_count: 1
+    - name: bigtiff_kaguya_local
+      path: data/raw/04_kaguya/Lunar_Kaguya_MIMap_MineralDeconv_FeOWeightPercent_50N50S.tif
+      expected_shape: [51200, 184320]
+      expected_band_count: 1
+  remote_raster_samples:
+    - name: vsicurl_usgs_kaguya_header
+      url: "https://planetarymaps.usgs.gov/mosaic/Lunar_MI_mineral_maps/Lunar_Kaguya_MIMap_MineralDeconv_OpticalMaturityIndex_50N50S.tif"
+      expected_shape: [51200, 184320]
+      expected_band_count: 1
+  vector_samples:
+    - name: vsizip_shapefile_pits
+      archive: data/raw/10_lroc_pits/LUNAR_PIT_LOCATIONS_360.ZIP
+      member: LUNAR_PIT_LOCATIONS_360.SHP
+      expected_feature_count: 278
+  crs_codes: ["IAU_2015:30100", "IAU_2015:30110", "IAU_2015:30130", "IAU_2015:30135"]
+  spice_kernel_load_order: [leapseconds, pck, moon_orientation, moon_frames, spk]
+  spice_frames: [MOON_ME, MOON_PA]
+  earth_moon_distance_km:
+    value: [356000, 407000]
+    unit: km
+    source: "Диапазон расстояния перигей-апогей орбиты Луны (NASA Moon Fact Sheet)"
+    note: "Грубая проверка, что эфемериды загружены и считаются"
+  numba_probe_length:
+    value: 1000
+    unit: count
+    source: "произвольный размер тестового массива"
+
+inventory_checks:
+  report_name: inventory_report.md
+  raster_suffixes: [".lbl", ".img", ".tif", ".xml"]
+  bounds_tolerance_pixels:
+    value: 0.01
+    unit: pixel
+    source: "допуск сверки привязки GDAL с метками"
+  expected_bounds:
+    - {file: data/raw/01_sldem2015/SLDEM2015_128_60S_60N_000_360_FLOAT.LBL, unit: deg, west: 0.0, north: 60.0, east: 360.0, south: -60.0}
+    - {file: data/raw/13_wac_hapke/WAC_HAPKE_643NM_E350N0450.IMG, unit: deg, west: 0.0, north: 70.013158, east: 90.0, south: 0.0}
+    - {file: data/raw/13_wac_hapke/WAC_HAPKE_643NM_E350S1350.IMG, unit: deg, west: 90.0, north: 0.0, east: 180.0, south: -70.0}
+    - {file: data/raw/03_wac_tio2/WAC_TIO2_E350N0450.IMG, unit: deg, west: 0.0, north: 70.013158, east: 90.013158, south: 0.0}
+    - {file: data/raw/03_wac_tio2/WAC_TIO2_E350S3150.IMG, unit: deg, west: 270.0, north: 0.0, east: 360.0, south: -70.013158}
+    - {file: data/raw/14_hapke_params/WAC_HAPKEPARAMMAP_7BAND.IMG, unit: deg, west: 0.0, north: 70.0, east: 360.0, south: -70.0}
+    - {file: data/raw/07_diviner_ghrm/dghrm_tbol_sam_70s70n_tif.xml, unit: deg, west: -180.0, north: 70.0, east: 180.0, south: -70.0}
+    - {file: data/raw/04_kaguya/Lunar_Kaguya_MIMap_MineralDeconv_FeOWeightPercent_50N50S.tif, unit: deg, west: -180.0, north: 50.0, east: 180.0, south: -50.0}
+    - {file: data/raw/02_lola_polar_dem/LDEM_60N_240M.LBL, unit: m, west: -931200.0, north: 931200.0, east: 931200.0, south: -931200.0}
+    - {file: data/raw/02_lola_polar_dem/LDEM_60S_240M.LBL, unit: m, west: -931200.0, north: 931200.0, east: 931200.0, south: -931200.0}
+    - {file: data/raw/06_lola_illumination/LPSR_65N_240M_201608.LBL, unit: m, west: -770400.0, north: 770400.0, east: 770400.0, south: -770400.0}
+    - {file: data/raw/15_lola_albedo/LDAM_50S_1000M_FLOAT.LBL, unit: m, west: -1266000.0, north: 1266000.0, east: 1266000.0, south: -1266000.0}
+  polar_orientation_check:
+    sldem_file: data/raw/01_sldem2015/SLDEM2015_128_60S_60N_000_360_FLOAT.LBL
+    sldem_height_unit_to_m: {value: 1000.0, unit: m_per_km, source: "UNIT = KILOMETER в метке SLDEM"}
+    polar_files:
+      north: data/raw/02_lola_polar_dem/LDEM_60N_240M.LBL
+      south: data/raw/02_lola_polar_dem/LDEM_60S_240M.LBL
+    polar_scale_m_per_dn: {value: 0.5, unit: m_per_dn, source: "SCALING_FACTOR в метке LDEM"}
+    sample_latitude_deg: {value: 55.0, unit: deg, source: "внутри перекрытия: SLDEM до 60, LDEM до 48.5 по углам квадрата"}
+    sample_longitudes_deg: {value: [45.0, 135.0, 225.0, 315.0], unit: deg, source: "диагонали квадрата LDEM, где покрытие доходит до 48.5"}
+    neighbourhood_half_width_px: {value: 20, unit: pixel, source: "окно сравнения вокруг точки"}
+    max_median_abs_difference_m: {value: 150.0, unit: m, source: "порог согласия двух DEM на 240 m; неверная ориентация даёт километры"}
+
+harmonized_products:
+  elevation_m:
+    unit: m
+    grids: [equirectangular, north_polar, south_polar]
+    scale_source: "метки: SLDEM в km (x1000), LDEM DN x 0.5 m"
+    sources:
+      - {file: data/raw/01_sldem2015/SLDEM2015_128_60S_60N_000_360_FLOAT.LBL, scale: 1000.0, offset: 0.0, grids: [equirectangular, north_polar, south_polar]}
+      - {file: data/raw/02_lola_polar_dem/LDEM_60N_240M.LBL, scale: 0.5, offset: 0.0, grids: [equirectangular, north_polar]}
+      - {file: data/raw/02_lola_polar_dem/LDEM_60S_240M.LBL, scale: 0.5, offset: 0.0, grids: [equirectangular, south_polar]}
+  tio2_wt_pct:
+    unit: wt_percent
+    grids: [equirectangular, north_polar, south_polar]
+    sources:
+      - {glob: data/raw/03_wac_tio2/WAC_TIO2_E350*.IMG, scale: 1.0, offset: 0.0}
+    valid_max:
+      value: 20.0
+      unit: wt_percent
+      source: "консервативный порог отсечения артефактов (p99 тайлов 7.8-9.3, выбросы до 4e4)"
+      note: "ПРЕДВАРИТЕЛЬНО, D-007: сверить с распределением в Sato et al. 2017"
+  reflectance_643nm:
+    unit: dimensionless
+    grids: [equirectangular, north_polar, south_polar]
+    sources:
+      - {glob: data/raw/13_wac_hapke/WAC_HAPKE_643NM_E350*.IMG, scale: 1.0, offset: 0.0}
+    valid_min_exclusive:
+      value: 0.0
+      unit: dimensionless
+      source: "нули и отрицательные в мозаике - артефакты (десятки на тайл)"
+  feo_wt_pct:
+    unit: wt_percent
+    grids: [equirectangular]
+    sources:
+      - {file: data/raw/04_kaguya/Lunar_Kaguya_MIMap_MineralDeconv_FeOWeightPercent_50N50S.tif, scale: 1.0, offset: 0.0}
+    clip_negative_to_zero: true
+    clip_note: "минимум -0.399 стабилен по всем широтам - нижняя граница алгоритма для анортозита, трактуем как 0; ПРЕДВАРИТЕЛЬНО, D-007"
+    valid_max:
+      value: 30.0
+      unit: wt_percent
+      source: "консервативный порог: лунные породы и стёкла не превышают ~25 вес.% FeO"
+      note: "ПРЕДВАРИТЕЛЬНО, D-007: сверить с Lemelin et al. 2016"
+  omat:
+    unit: dimensionless
+    grids: [equirectangular]
+    sources:
+      - {file: data/raw/04_kaguya/Lunar_Kaguya_MIMap_MineralDeconv_OpticalMaturityIndex_50N50S.tif, scale: 1.0, offset: 0.0}
+    valid_min_exclusive:
+      value: 0.0
+      unit: dimensionless
+      source: "точные нули OMAT (0.5-4% пикселей) - заполнитель, а не измерение"
+    valid_max:
+      value: 1.0
+      unit: dimensionless
+      source: "OMAT по Lucey et al. 2000 лежит в пределах ~0-0.5; >1 - артефакты"
+      note: "ПРЕДВАРИТЕЛЬНО, D-007"
+  tbol_midnight_k:
+    unit: K
+    grids: [equirectangular, north_polar, south_polar]
+    sources:
+      - {file: data/raw/07_diviner_ghrm/dghrm_tbol_sam_70s70n_tif.tif, scale: 1.0, offset: 0.0}
+  rock_abundance_fraction:
+    unit: fraction
+    grids: [equirectangular, north_polar, south_polar]
+    sources:
+      - {file: data/raw/07_diviner_ghrm/dghrm_ra_sam_70s70n_tif.tif, scale: 1.0, offset: 0.0}
+    valid_max:
+      value: 1.0
+      unit: fraction
+      source: "доля площади не больше 1"
+  psr_fraction:
+    unit: fraction
+    grids: [north_polar, south_polar]
+    note: "среднее флага 0/1 по ячейке = доля площади ячейки в вечной тени"
+    sources:
+      - {file: data/raw/06_lola_illumination/LPSR_65N_240M_201608.LBL, scale: 0.000025, offset: 0.5, grids: [north_polar]}
+      - {file: data/raw/06_lola_illumination/LPSR_65S_240M_201608.LBL, scale: 0.000025, offset: 0.5, grids: [south_polar]}
+  sun_visibility_fraction:
+    unit: fraction
+    grids: [north_polar, south_polar]
+    sources:
+      - {file: data/raw/06_lola_illumination/AVGVISIB_65N_240M_201608.LBL, scale: 0.00004, offset: 0.0, grids: [north_polar]}
+      - {file: data/raw/06_lola_illumination/AVGVISIB_65S_240M_201608.LBL, scale: 0.00004, offset: 0.0, grids: [south_polar]}
+  sun_visibility_max_fraction:
+    unit: fraction
+    grids: [north_polar, south_polar]
+    resampling: max
+    note: "максимум по ячейке: станция ставится на пик освещённости меньше ячейки (DECISIONS D-021)"
+    sources:
+      - {file: data/raw/06_lola_illumination/AVGVISIB_65N_240M_201608.LBL, scale: 0.00004, offset: 0.0, grids: [north_polar]}
+      - {file: data/raw/06_lola_illumination/AVGVISIB_65S_240M_201608.LBL, scale: 0.00004, offset: 0.0, grids: [south_polar]}
+  earth_visibility_fraction:
+    unit: fraction
+    grids: [north_polar, south_polar]
+    sources:
+      - {file: data/raw/06_lola_illumination/AVGVISIB_65N_240M_201608_EARTH.LBL, scale: 0.00004, offset: 0.0, grids: [north_polar]}
+      - {file: data/raw/06_lola_illumination/AVGVISIB_65S_240M_201608_EARTH.LBL, scale: 0.00004, offset: 0.0, grids: [south_polar]}
+
+diviner_prp_products:
+  files:
+    north_polar: data/raw/08_diviner_prp/dlre_prp_north.tab
+    south_polar: data/raw/08_diviner_prp/dlre_prp_south.tab
+  header_rows: 1
+  column_index: {longitude_deg: 9, latitude_deg: 10, temp_max_k: 13, ice_depth_m: 14}
+  ice_depth_invalid_value: {value: -999.0, unit: m, source: "XML: invalid_constant"}
+  ice_stability_temperature_k:
+    value: 110.0
+    unit: K
+    source: "Paige D.A. et al. 2010, Science 330, 479: лёд устойчив к сублимации при Tmax ниже ~110 K"
+    doi: "10.1126/science.1187726"
+    doi_status: memory_unverified
+  outputs: [prp_tmax_mean_k, prp_cold_trap_fraction, prp_ice_stable_fraction]
+  minimum_cell_size_m:
+    value: 900.0
+    unit: m
+    source: "плотность сетки PRP: 2.88 млн треугольников на полярную шапку, ~0.13 km2 на треугольник (по 16 ppd: ~28 треугольников на ячейку 1.9 km)"
+    note: "треугольники собираются в ячейки не мельче этого размера (целое число ячеек рабочей сетки), затем копируются на рабочую сетку; на 16 ppd - одна ячейка (без изменений), на 64 ppd - 2x2 (948 m, ~7 треугольников), чтобы не было пустых ячеек"
+
+vector_products:
+  pits:
+    archive: data/raw/10_lroc_pits/LUNAR_PIT_LOCATIONS_360.ZIP
+    member: LUNAR_PIT_LOCATIONS_360.SHP
+    longitude_domain: "0..360"
+    keep_fields: [Name, Terrain, Type, HostFeatur, InMaxDiam, Depth_Num, EntryRamp, Overhang]
+  polar_scarps:
+    archive: data/raw/11_lroc_scarps/POLAR_SCARP_LOCATIONS_360.ZIP
+    member: POLAR_SCARP_LOCATIONS_360.SHP
+    longitude_domain: "0..360"
+    keep_fields: [NAME, INDORCLUST]
+  lobate_scarps:
+    archive: data/raw/11_lroc_scarps/LOBATE_SCARPS_180.ZIP
+    member: LOBATE_SCARPS_180.SHP
+    longitude_domain: "-180..180"
+    keep_fields: []
+  mare_boundaries:
+    archive: data/raw/18_lroc_mare/LROC_GLOBAL_MARE_180.ZIP
+    member: LROC_GLOBAL_MARE_180.SHP
+    longitude_domain: "-180..180"
+    keep_fields: [MARE_NAME, AREA_KM]
+  copernican_craters:
+    archive: data/raw/19_lroc_copernican_craters/COPERNICAN_CRATERS_180.ZIP
+    member: COPERNICAN_CRATERS_180.SHP
+    longitude_domain: "-180..180"
+    keep_fields: [NAME, DIAM_KM]
+  geologic_units:
+    archive: data/raw/12_geologic_map/Unified_Geologic_Map_of_the_Moon_GIS_v2.zip
+    member: Unified_Geologic_Map_of_the_Moon_GIS/Lunar_GIS/Shapefiles/GeoUnits.shp
+    longitude_domain: projected
+    keep_fields: [FIRST_Unit]
+  lava_tube_lines:
+    archive: data/raw/17_grail_lavatubes/Lines.zip
+    member: shplines-zip.shp
+    longitude_domain: "-180..180"
+    keep_fields: [label]
+  lava_tube_points:
+    archive: data/raw/17_grail_lavatubes/Points.zip
+    member: shppoints-new-zip.shp
+    longitude_domain: "-180..180"
+    keep_fields: [label]
+  lava_tube_polygons:
+    archive: data/raw/17_grail_lavatubes/Polygons.zip
+    member: user-features3.shp.shp
+    longitude_domain: "-180..180"
+    keep_fields: [label]
+  body_radius_tolerance_m: {value: 1.0, unit: m, source: "проверка, что .prj описывает сферу 1737400 m"}

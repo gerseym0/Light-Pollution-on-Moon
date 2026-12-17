@@ -1,0 +1,42 @@
+schema_version: 1
+note: "Модель года и численности населения (D-040): прогноз по классам аналогов (reference class forecasting) с логистическим потолком по запасу воды. Начало постоянного присутствия = план NASA x отношение фактических и плановых сроков пилотируемых проектов; рост = более медленное из двух ограничений (колонии, транспорт); потолок K = запас воды / (расход x доля потерь x горизонт устойчивости); N = K*U/(U + K - N0)."
+seed: {value: 20261205, unit: count, source: "фиксированный seed модели года"}
+draws: {value: 50000, unit: count, source: "число прогонов Монте-Карло (численный параметр)"}
+year_range: {value: [2030, 2400], unit: year, source: "диапазон лет расчёта траектории"}
+
+start:
+  plan_announced_year: {value: 2026.40, unit: year, source: "NASA Moon Base: брифинг 26 мая 2026 (RTE 27.05.2026; NBC News 26.05.2026)"}
+  plan_continuous_presence_year: {value: 2032.0, unit: year, source: "фаза 3 Moon Base с 2032 г.: непрерывное присутствие с регулярной ротацией экипажей (RTE 27.05.2026; BizPacReview 27.05.2026)"}
+  crowd_check_year: {value: 2040.6, unit: year, source: "Metaculus, вопрос 'When will a permanent human settlement stay 1 year on the Moon?', медиана 2040-08 (страница вопроса 14060, ноябрь 2026)", note: "только для проверки, в расчёт не входит"}
+  schedule_reference_class:
+    - {project: "Apollo landing", announced: 1961.40, planned: 1970.00, actual: 1969.55, source: "NASA History: цель 25.05.1961 'before this decade is out', посадка 20.07.1969"}
+    - {project: "Space Shuttle first orbital flight", announced: 1972.01, planned: 1978.50, actual: 1981.28, source: "NASA History: одобрение 05.01.1972, первый орбитальный полёт ожидался в 1978 г.; STS-1 12.04.1981"}
+    - {project: "Permanently crewed space station", announced: 1984.07, planned: 1994.07, actual: 2000.84, source: "NASA History: Рейган 25.01.1984 'within a decade'; постоянный экипаж с ноября 2000 г."}
+    - {project: "Commercial Crew operational (Dragon)", announced: 2014.71, planned: 2017.50, actual: 2020.88, source: "GAO-19-504: сертификация планировалась в 2017 г.; Crew-1 16.11.2020"}
+    - {project: "SLS first launch", announced: 2010.78, planned: 2016.90, actual: 2022.87, source: "NASA Authorization Act 2010: запуск в конце 2016 г.; Artemis I 16.11.2022 (задержка почти 6 лет)"}
+    - {project: "Artemis II crewed flight", announced: 2020.95, planned: 2023.50, actual: 2026.25, source: "GAO-21-105 (декабрь 2020): пилотируемый полёт в 2023 г.; полёт 01.04.2026"}
+
+growth:
+  colonies:
+    - {name: "British North America", founded: 1607.37, years: [1610, 1620, 1630, 1640, 1650, 1660, 1670, 1680, 1690, 1700, 1710, 1720, 1730, 1740, 1750], population: [350, 2302, 4646, 26634, 50368, 75058, 111935, 151507, 210372, 250888, 331711, 466000, 629000, 906000, 1171000], source: "US Census Bureau, Historical Statistics of the United States, Series Z 1-19 (1610-1710); 1720-1750 в тысячах (Statista по той же серии)"}
+    - {name: "Australia", founded: 1788.07, years: [1788, 1790, 1800, 1810, 1820, 1830, 1840, 1850, 1860], population: [859, 2056, 5217, 11566, 33543, 70039, 190408, 405356, 1145585], source: "ABS, Official Year Book of the Commonwealth of Australia 1930, estimated population 1788-1929"}
+    - {name: "New Zealand (European)", founded: 1840.10, years: [1851.83, 1858.98, 1861.96, 1864.92], population: [26707, 59254, 99021, 172158], source: "переписи Новой Зеландии 1851, 1858, 1861, 1864 (Stats NZ, NZ Gazette)"}
+    - {name: "New France / Quebec", founded: 1608.50, years: [1666, 1698, 1739, 1765, 1784, 1790, 1806, 1814, 1822, 1831, 1844, 1851, 1861], population: [3215, 15355, 42701, 69810, 113012, 161311, 250000, 335000, 427465, 553134, 697084, 890000, 1112000], source: "Statistics Canada, Censuses of Canada 1665-1871 (до 1784); 1790-1861 - население Квебека (Demographic history of Quebec по тем же переписям)"}
+  reference_population: {value: 100000, unit: person, source: "уровень, для которого подбирается распределение времени от основания по колониям"}
+  shape_colonies: {value: ["British North America", "Australia", "New France / Quebec"], unit: name, source: "колонии с рядами от сотен-тысяч до ~1 млн: форма траектории"}
+  shape_start_population: {value: 6.0, unit: person, source: "середина диапазона начального экипажа (transport.initial_people_per_year)"}
+  transport:
+    initial_people_per_year: {value: [4.0, 8.0], unit: person_per_year, source: "две пилотируемые высадки в год (NASA, Astronomy 21.03.2026) по 2-4 человека (NASA Foundation Surface Habitat: 2-4 crew)"}
+    takeoff_rate_endpoints:
+      us_airline_passengers_million: {value: [0.4, 60.3], unit: million_per_year, years: [1930, 1959], source: "US Census, Mini-Historical Statistics HS-41: revenue passengers carried"}
+      world_passenger_miles_billion: {value: [17.4, 237.4], unit: billion_per_year, years: [1950, 1970], source: "NASA NTRS 19730024135, World Air Travel Demand 1950-1980 (ICAO без СССР, 14 %/год)"}
+    takeoff_duration_years: {value: [23.0, 43.0], unit: year, source: "взлётная фаза авиации до зрелого роста: мир 1950-1973, США 1930-1973 (начало зрелого ряда 1973 г.)"}
+    mature_rate_endpoints:
+      world_passengers_billion: {value: [0.402, 4.27], unit: billion_per_year, years: [1973, 2023], source: "World Bank / ICAO через DataHub: 402 млн (1973) -> 4.27 млрд (2023)"}
+      icao_rpk_growth_per_year: {value: 0.05, unit: fraction_per_year, source: "ICAO Facts and Figures: пассажиро-километры растут на 5.0 % в год с 1995 г."}
+
+capacity:
+  water_inventory_t: {value: [3.4e+7, 1.0e+9], unit: t, source: "34 млн т в восьми кратерах (Brown et al. 2022) - 1 млрд т 'щедрая' оценка (Elvis & McDowell 2026, doi:10.3389/frspt.2026.1894104)", note: "лог-равномерно: опубликованный разброс; лёд целиком доступен - допущение источника"}
+  gross_water_use_t_per_person_year: {value: 500.0, unit: t_per_person_per_year, source: "Elvis & McDowell 2026: питьё и гигиена 125 т, дыхание ~2 т, пища; итог 500 т"}
+  recycling_fraction: {value: [0.99, 0.99], unit: fraction, source: "D-056 (решение пользователя): 99 % - следующий шаг в таблице Elvis & McDowell 2026 после 98 %, достигнутых на МКС в 2023 г. (было 98-99 %, равномерно)"}
+  sustainability_horizon_years: {value: 1000.0, unit: year, source: "Elvis & McDowell 2026: 100 000 человек на 1000 лет - 'достаточно, чтобы называться устойчивым', век - мало"}

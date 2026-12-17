@@ -1,0 +1,68 @@
+schema_version: 1
+note: "Константы этапа 02_derive. Каждое число - value/unit/source; гипотезы помечены в note."
+
+slope:
+  thresholds_deg:
+    value: [5.0, 10.0, 15.0, 20.0]
+    unit: deg
+    source: "типовые пороги проходимости и строительства в GIS-MCDM (Peña-Asensio et al. 2024); окончательные пороги - в weights.yaml"
+  baseline_note: "уклон считается по исходному DEM (SLDEM 237 m, LOLA 240 m), т.е. на базе ~240 m; локальные уклоны на 10-100 m выше"
+
+sky_view:
+  azimuth_count: {value: 16, unit: count, source: "стандартная дискретизация горизонта"}
+  max_distance_m: {value: 60000.0, unit: m, source: "радиус, за которым рельеф Луны уходит под горизонт из-за кривизны для типичных перепадов до ~1 km"}
+  quantity_note: "доля телесного угла открытого неба: (1/N) * sum(1 - sin h_i); изотропное ГКЛ даёт дозу пропорционально ей"
+
+earth_visibility:
+  start_utc: {value: "2040-01-01T00:00:00", unit: utc, source: "начало сценария (D-013)"}
+  span_years: {value: 18.6, unit: yr, source: "период прецессии узлов лунной орбиты - полный цикл либрации по широте"}
+  step_days: {value: 10.0, unit: day, source: "достаточно для статистики либрации (месяц ~27 дней)"}
+  minimum_elevation_deg: {value: 5.0, unit: deg, source: "запас на прямую радиосвязь с Землёй над горизонтом; ГИПОТЕЗА, проверить по требованиям DSN/ESTRACK"}
+  days_per_year: {value: 365.25, unit: day, source: "юлианский год"}
+  seconds_per_day: {value: 86400.0, unit: s, source: "определение"}
+  terrain_note: "на основной сетке видимость геометрическая (без рельефа); на полярных - карта LOLA с рельефом"
+
+solar_wind_flux:
+  model: "Fa & Jin 2007, Icarus 190, 15-23, уравнение (1) (исправленная формула Johnson et al. 1999)"
+  shielded_fraction_of_lunation:
+    value: 0.25
+    unit: fraction
+    source: "Fa & Jin 2007 по Fegley & Swindle 1993; коэффициенты He-3 (уравнение 5) подогнаны именно с f = 0.25"
+    note: "ARTEMIS: хвост ~4-5 дней из 29.5 (~0.15) - вариант для анализа чувствительности"
+  subsolar_flux_normalised:
+    value: 0.5
+    unit: dimensionless
+    source: "Fa & Jin 2007: F0 = 0.5, нормировка максимума на обратной стороне к 1"
+  doi: "10.1016/j.icarus.2007.03.014"
+  doi_status: label_from_pdf
+
+helium3:
+  model: "Fa & Jin 2007, уравнение (5): C0 = slope * (TiO2 * F / OMAT) + intercept"
+  slope_ppb: {value: 0.56, unit: ppb, source: "Fa & Jin 2007, уравнение (5), 25 образцов Apollo, r = 0.938"}
+  intercept_ppb: {value: 1.62, unit: ppb, source: "Fa & Jin 2007, уравнение (5)"}
+  omat_floor:
+    value: 0.1
+    unit: dimensionless
+    source: "0.1-й перцентиль OMAT Kaguya на сетке 1.9 km = 0.106; ниже - 0.002% ячеек с аномальным OMAT, дающие He-3 > 30 ppb вне диапазона калибровки Fa & Jin (до ~20 ppb)"
+    note: "РЕШЕНИЕ D-017: OMAT ограничивается снизу только внутри формулы He-3"
+  assumption_note: "в оригинале TiO2 и OMAT по Clementine (Lucey 2000); здесь TiO2 - WAC (Sato 2017), OMAT - Kaguya MI (Lemelin 2016, приведён к шкале Clementine). Значения TiO2 = 1 (ниже порога 2 вес.%) берутся как есть"
+  doi: "10.1016/j.icarus.2007.03.014"
+
+alumina:
+  model: "Al2O3 = slope * FeO + intercept"
+  slope: {value: -1.2, unit: wt_pct_per_wt_pct, source: "Prettyman et al. 2006, JGR 111, E12007: регрессия по образцам и лунным метеоритам, R^2 = 0.95", doi: "10.1029/2005JE002656"}
+  intercept_wt_pct: {value: 32.4, unit: wt_percent, source: "Prettyman et al. 2006", doi: "10.1029/2005JE002656"}
+  anorthosite_feo_max_wt_pct: {value: 3.0, unit: wt_percent, source: "промпт раздел 3: почти чистый анортозит - FeO ниже ~2-3 вес.%"}
+
+high_latitude_fill:
+  method: "медиана FeO и OMAT по каждой геологической единице (FIRST_Unit) в поясе +-50, назначенная ячейкам 50-70 той же единицы"
+  minimum_cells_per_unit: {value: 20, unit: count, source: "минимум ячеек для устойчивой медианы"}
+  note: "ОЦЕНКА, не измерение; флаг источника сохраняется отдельным слоем"
+
+regolith_proxy:
+  rock_abundance_reference: {value: 0.05, unit: fraction, source: "каменистость 5% - уровень свежих выбросов кратеров (Bandfield et al. 2011, порядок величины); ГИПОТЕЗА"}
+  copernican_ejecta_radius_multiple: {value: 1.0, unit: crater_radius, source: "сплошные выбросы простираются примерно на радиус кратера от вала (Melosh 1989, порядок величины)"}
+  note: "индекс 0-1: 1 - толстый зрелый реголит, 0 - каменистый/свежий; ГИПОТЕЗА без калибровки"
+
+distances:
+  line_densify_fraction_of_cell: {value: 0.5, unit: fraction, source: "шаг уплотнения линий - половина ячейки"}
