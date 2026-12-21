@@ -38,5 +38,5 @@ growth:
 capacity:
   water_inventory_t: {value: [3.4e+7, 1.0e+9], unit: t, source: "34 млн т в восьми кратерах (Brown et al. 2022) - 1 млрд т 'щедрая' оценка (Elvis & McDowell 2026, doi:10.3389/frspt.2026.1894104)", note: "лог-равномерно: опубликованный разброс; лёд целиком доступен - допущение источника"}
   gross_water_use_t_per_person_year: {value: 500.0, unit: t_per_person_per_year, source: "Elvis & McDowell 2026: питьё и гигиена 125 т, дыхание ~2 т, пища; итог 500 т"}
-  recycling_fraction: {value: [0.99, 0.99], unit: fraction, source: "D-056 (решение пользователя): 99 % - следующий шаг в таблице Elvis & McDowell 2026 после 98 %, достигнутых на МКС в 2023 г. (было 98-99 %, равномерно)"}
+  recycling_fraction: {value: [0.999, 0.999], unit: fraction, source: "D-071 (решение пользователя): 99,9 % - гипотеза замкнутости водного цикла колонии через ~100 лет (на МКС 98 % с 2023 г.; было 99 %, D-056); ГИПОТЕЗА сценария"}
   sustainability_horizon_years: {value: 1000.0, unit: year, source: "Elvis & McDowell 2026: 100 000 человек на 1000 лет - 'достаточно, чтобы называться устойчивым', век - мало"}

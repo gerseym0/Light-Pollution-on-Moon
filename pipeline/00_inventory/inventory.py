@@ -201,14 +201,14 @@ def write_csv(path: Path, rows: list[Any]) -> None:
 
 
 def raster_table_lines(records: list[RasterRecord]) -> list[str]:
-    lines = ["| файл | драйвер | строк x столбцов x каналов | тип | nodata | шаг |", "|---|---|---|---|---|---|"]
+    lines = ["| file | driver | rows x columns x bands | type | nodata | step |", "|---|---|---|---|---|---|"]
     for record in records:
         lines.append(f"| {record.relative_path} | {record.driver} | {record.height} x {record.width} x {record.band_count} | {record.dtype} | {record.nodata} | {record.pixel_width:.4f} |")
     return lines
 
 
 def vector_summary_lines(records: list[VectorRecord]) -> list[str]:
-    lines = ["| архив | слоёв | объектов | типы геометрии | CRS первого слоя |", "|---|---|---|---|---|"]
+    lines = ["| archive | layers | features | geometry types | CRS of first layer |", "|---|---|---|---|---|"]
     archives = sorted({record.archive for record in records})
     for archive in archives:
         archive_records = [record for record in records if record.archive == archive]
@@ -229,12 +229,12 @@ def run(context: StageContext) -> None:
     write_csv(report_directory / VECTOR_TABLE_NAME, vector_records)
     bounds_lines = check_expected_bounds(raster_records, check_config["expected_bounds"], value_of(check_config["bounds_tolerance_pixels"]), metres_per_degree)
     orientation_lines = polar_orientation_lines(check_config["polar_orientation_check"])
-    report = ["# Опись data/raw через GDAL", "", f"Растров открыто: {len(raster_records)}; векторных слоёв: {len(vector_records)}.", ""]
-    report += ["## Растры", ""] + raster_table_lines(raster_records)
-    report += ["", "## Сверка привязки с метками", "", "| файл | статус | W, N, E, S (GDAL) | макс. ошибка, px |", "|---|---|---|---|"] + bounds_lines
-    report += ["", "## Ориентация полярных DEM (сравнение с SLDEM)", "", "| полушарие | широта | долгота | статус | медиана |dH|, m | при зеркальной долготе, m |", "|---|---|---|---|---|---|"] + orientation_lines
-    report += ["", "## Векторы (по архивам)", ""] + vector_summary_lines(vector_records)
-    report += ["", "## Не открылись как растр или вектор", ""] + [f"- {path}: {reason}" for path, reason in raster_failures + vector_failures]
+    report = ["# Inventory of data/raw via GDAL", "", f"Rasters opened: {len(raster_records)}; vector layers: {len(vector_records)}.", ""]
+    report += ["## Rasters", ""] + raster_table_lines(raster_records)
+    report += ["", "## Georeference check against labels", "", "| file | status | W, N, E, S (GDAL) | max error, px |", "|---|---|---|---|"] + bounds_lines
+    report += ["", "## Polar DEM orientation (comparison with SLDEM)", "", "| hemisphere | latitude | longitude | status | median |dH|, m | with mirrored longitude, m |", "|---|---|---|---|---|---|"] + orientation_lines
+    report += ["", "## Vectors (by archive)", ""] + vector_summary_lines(vector_records)
+    report += ["", "## Not opened as raster or vector", ""] + [f"- {path}: {reason}" for path, reason in raster_failures + vector_failures]
     (report_directory / check_config["report_name"]).write_text("\n".join(report) + "\n", encoding="utf-8")
     mismatches = [line for line in bounds_lines + orientation_lines if "MISMATCH" in line or "MISSING" in line]
     print(f"rasters={len(raster_records)} vectors={len(vector_records)} mismatches={len(mismatches)}")

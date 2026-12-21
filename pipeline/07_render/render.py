@@ -17,16 +17,18 @@ import numba
 import numpy
 import pandas
 import rasterio
+import scipy.ndimage
 import scipy.optimize
 import scipy.signal
+import scipy.special
 import tifffile
 from affine import Affine
 from PIL import Image, ImageCms
 from rasterio.windows import Window
 
-from pipeline.common.colorimetry import build_colorimetry, chromaticity, colour_index_difference
+from pipeline.common.colorimetry import LUMINANCE_ROW, build_colorimetry, chromaticity, colour_index_difference
 from pipeline.common.config import PROJECT_ROOT, project_path, value_of
-from pipeline.common.grids import EQUIRECTANGULAR_GRID_NAME, GridSpec, build_grids, cell_centre_lonlat_deg, metres_per_degree
+from pipeline.common.grids import EQUIRECTANGULAR_GRID_NAME, GridSpec, build_grids, cell_centre_lonlat_deg, equirectangular_axes_deg, metres_per_degree
 from pipeline.common.product_cache import fingerprint_of, grid_signature, load_cached, store
 from pipeline.common.raster_io import read_float_raster
 from pipeline.common.stage import StageContext
@@ -34,9 +36,9 @@ from pipeline.common.stage import StageContext
 CONFIG_DEPENDENCIES = ("render", "grids", "layers", "scenario")
 HARMONIZED_DIRECTORY_NAME = "harmonized"
 TEXTURE_DIRECTORY_NAME = "render_textures"
-RENDER_DIRECTORY_NAME = "render"
 LIGHT_SOURCES_FILE_NAME = "light_sources.gpkg"
 REPORT_FILE_NAME = "07_render_report.md"
+MOON_WHITE_BALANCE_MODES = ("sun", "moon")
 METRES_PER_KILOMETRE = 1000.0
 RIGHT_ANGLE_DEG = 90.0
 HAPKE_PARAMETER_NAMES = ("w", "b", "c", "Bs0", "hs", "theta_deg")
@@ -61,9 +63,12 @@ CROP_SAMPLE_STEP_PX = 16
 FULL_PROFILE_NAME = "full"
 LOG_FLOOR_SEARCH_LIMIT = 1.0e6
 SIXTEEN_BIT_MAXIMUM = 65535
-TOWN_KINDS = ("settlement", "industry")
-FIELD_KINDS = ("harvester",)
+TOWN_KINDS = ("settlement", "satellite", "industry", "power", "outpost", "intra_road", "beacon")
+TOWN_DIMMING_KINDS = TOWN_KINDS + ("spaceport",)
+FACILITY_KINDS = ("plant", "pit", "harvester")
+NANOMETRES_PER_METRE = 1.0e9
 ENCODE_BLOCK_ROWS = 1024
+PROFILE_POINTS = 200001
 TIFF_ICC_PROFILE_TAG = 34675
 TIFF_UNDEFINED_TYPE = 7
 
@@ -132,18 +137,46 @@ def lola_albedo(context: StageContext, grid: GridSpec, albedo_config: dict[str, 
     return cached_product(context.work_directory / TEXTURE_DIRECTORY_NAME, grid, "lola_albedo_1064nm", product, lambda: harmonize_module().harmonize_product(product, grid, body_radius_m, special_ceiling))
 
 
-def polar_albedo(wac: numpy.ndarray, lola: numpy.ndarray, latitudes_deg: numpy.ndarray, albedo_config: dict[str, Any]) -> tuple[numpy.ndarray, tuple[float, float, float, int]]:
+def polar_albedo(wac: numpy.ndarray, lola: numpy.ndarray, latitudes_deg: numpy.ndarray, albedo_config: dict[str, Any]) -> tuple[numpy.ndarray, tuple[float, float, float, int, int]]:
     fit_low, fit_high = value_of(albedo_config["polar_fit_latitude_deg"])
     blend_low, blend_high = value_of(albedo_config["polar_blend_latitude_deg"])
+    shadow_ratio = value_of(albedo_config["deshadow"]["polar_ratio"])
     absolute_latitude = numpy.abs(latitudes_deg)
     fit_cells = numpy.isfinite(wac) & numpy.isfinite(lola) & (absolute_latitude >= fit_low) & (absolute_latitude <= fit_high)
     slope, intercept = numpy.polyfit(lola[fit_cells], wac[fit_cells], 1)
+    shadow = numpy.isfinite(wac) & numpy.isfinite(lola) & (wac < shadow_ratio * (intercept + slope * lola))
+    fit_cells = fit_cells & ~shadow
+    slope, intercept = numpy.polyfit(lola[fit_cells], wac[fit_cells], 1)
     predicted = intercept + slope * lola
+    shadow = numpy.isfinite(wac) & numpy.isfinite(predicted) & (wac < shadow_ratio * predicted)
+    wac = numpy.where(shadow, predicted, wac)
     residual = wac[fit_cells] - (intercept + slope * lola[fit_cells])
     determination = 1.0 - float(numpy.var(residual) / numpy.var(wac[fit_cells]))
     wac_weight = numpy.clip((blend_high - absolute_latitude) / (blend_high - blend_low), 0.0, 1.0)
     merged = numpy.where(numpy.isfinite(wac), wac_weight * wac + (1.0 - wac_weight) * predicted, predicted)
-    return merged.astype(numpy.float32), (float(slope), float(intercept), determination, int(fit_cells.sum()))
+    return merged.astype(numpy.float32), (float(slope), float(intercept), determination, int(fit_cells.sum()), int(shadow.sum()))
+
+
+def deshadow_local(albedo: numpy.ndarray, row_latitudes_deg: numpy.ndarray, config: dict[str, Any]) -> int:
+    low, high = value_of(config["local_latitude_deg"])
+    window = value_of(config["local_window_cells"])
+    ratio = value_of(config["local_ratio"])
+    rows = numpy.flatnonzero((numpy.abs(row_latitudes_deg) >= low) & (numpy.abs(row_latitudes_deg) <= high))
+    replaced = 0
+    for block in numpy.split(rows, numpy.flatnonzero(numpy.diff(rows) > 1) + 1):
+        if block.size == 0:
+            continue
+        band = albedo[block[0]:block[-1] + 1]
+        valid = numpy.isfinite(band)
+        mean = scipy.ndimage.uniform_filter(numpy.where(valid, band, 0.0), window, mode="nearest") / numpy.maximum(scipy.ndimage.uniform_filter(valid.astype(numpy.float32), window, mode="nearest"), TINY)
+        outlier = valid & (band < ratio * mean)
+        if not outlier.any():
+            continue
+        kept = valid & ~outlier
+        kept_mean = scipy.ndimage.uniform_filter(numpy.where(kept, band, 0.0), window, mode="nearest") / numpy.maximum(scipy.ndimage.uniform_filter(kept.astype(numpy.float32), window, mode="nearest"), TINY)
+        band[outlier] = kept_mean[outlier]
+        replaced += int(outlier.sum())
+    return replaced
 
 
 def prepare_textures(context: StageContext, grids: dict[str, GridSpec], render_config: dict[str, Any], body_radius_m: float, report: list[str]) -> dict[str, numpy.ndarray]:
@@ -151,7 +184,8 @@ def prepare_textures(context: StageContext, grids: dict[str, GridSpec], render_c
     special_ceiling = value_of(context.config["layers"]["conventions"]["float_special_pixel_ceiling"])
     bands = value_of(albedo_config["bands_nm"])
     stacks = {}
-    report += ["## Альбедо выше 70 град (LOLA 1064 nm -> WAC)", "", "| сетка | полоса, nm | наклон | сдвиг | R2 | ячеек |", "|---|---|---|---|---|---|"]
+    report += ["## Albedo above 70 deg (LOLA 1064 nm -> WAC)", "", "| grid | band, nm | slope | offset | R2 | cells | WAC shadow cells replaced (D-077) |", "|---|---|---|---|---|---|---|"]
+    local_lines = []
     for grid in grids.values():
         elevation = read_float_raster(context.work_directory / HARMONIZED_DIRECTORY_NAME / f"{grid.name}__elevation_m.tif")
         layers = [elevation]
@@ -162,9 +196,14 @@ def prepare_textures(context: StageContext, grids: dict[str, GridSpec], render_c
             wac = wac_band(context, grid, band_nm, albedo_config, body_radius_m, special_ceiling)
             if grid.is_polar:
                 wac, fit = polar_albedo(wac, lola, latitudes_deg, albedo_config)
-                report.append(f"| {grid.name} | {band_nm} | {fit[0]:.4f} | {fit[1]:.4f} | {fit[2]:.3f} | {fit[3]} |")
+                report.append(f"| {grid.name} | {band_nm} | {fit[0]:.4f} | {fit[1]:.4f} | {fit[2]:.3f} | {fit[3]} | {fit[4]} |")
+            else:
+                wac = numpy.asarray(wac, dtype=numpy.float32)
+                wac = wac if wac.flags.writeable else wac.copy()
+                local_lines.append(f"- {grid.name} {band_nm} nm: {deshadow_local(wac, equirectangular_axes_deg(grid)[1], albedo_config['deshadow'])} cells below {value_of(albedo_config['deshadow']['local_ratio']):g} x the {value_of(albedo_config['deshadow']['local_window_cells'])}x{value_of(albedo_config['deshadow']['local_window_cells'])} mean at |latitude| {value_of(albedo_config['deshadow']['local_latitude_deg'])} deg replaced by the mean of their other neighbours (D-077)")
             layers.append(wac)
         stacks[grid.name] = numpy.ascontiguousarray(numpy.stack(layers).astype(numpy.float32))
+    report += ["", *local_lines]
     return stacks
 
 
@@ -412,6 +451,7 @@ def trace(frame_px: int, row_offset: int, column_offset: int, window_px: int, su
                 continue
             distance = -half_b - math.sqrt(discriminant)
             sphere_normal = (observer + distance * ray) / body_radius_m
+            cos_e_sphere = -(sphere_normal[0] * ray[0] + sphere_normal[1] * ray[1] + sphere_normal[2] * ray[2])
             longitude_deg, latitude_deg = lonlat_of(sphere_normal)
             east[0], east[1], east[2] = -sphere_normal[1], sphere_normal[0], 0.0
             east_norm = math.sqrt(east[0] ** 2 + east[1] ** 2)
@@ -436,6 +476,10 @@ def trace(frame_px: int, row_offset: int, column_offset: int, window_px: int, su
                 normal[axis] = sphere_normal[axis] - slope_east * east[axis] - slope_north * northward[axis]
             normal /= math.sqrt(normal[0] ** 2 + normal[1] ** 2 + normal[2] ** 2)
             cos_e = -(normal[0] * ray[0] + normal[1] * ray[1] + normal[2] * ray[2])
+            if cos_e <= 0.0:
+                for axis in range(3):
+                    normal[axis] = sphere_normal[axis]
+                cos_e = -(normal[0] * ray[0] + normal[1] * ray[1] + normal[2] * ray[2])
             cos_i = normal[0] * sun[0] + normal[1] * sun[1] + normal[2] * sun[2]
             cos_g = -(sun[0] * ray[0] + sun[1] * ray[1] + sun[2] * ray[2])
             coverage[row, column] = 1.0
@@ -457,7 +501,7 @@ def trace(frame_px: int, row_offset: int, column_offset: int, window_px: int, su
                 reference = hapke_radiance_factor(standard_cosines[0], standard_cosines[1], standard_cosines[2], parameters[0], parameters[1], parameters[2], parameters[3], parameters[4], parameters[5], minimum_width)
                 if visible > 0.0:
                     sun_factor[band, row, column] = albedo * visible * hapke_radiance_factor(cos_i, cos_e, cos_g, parameters[0], parameters[1], parameters[2], parameters[3], parameters[4], parameters[5], minimum_width) / reference
-                earth_factor[band, row, column] = albedo * hapke_radiance_factor(cos_e, cos_e, cos_earth_phase, parameters[0], parameters[1], parameters[2], parameters[3], parameters[4], parameters[5], minimum_width) / reference
+                earth_factor[band, row, column] = albedo * hapke_radiance_factor(cos_e_sphere, cos_e_sphere, cos_earth_phase, parameters[0], parameters[1], parameters[2], parameters[3], parameters[4], parameters[5], minimum_width) / reference
     return sun_factor, earth_factor, coverage, sun_cosine
 
 
@@ -468,6 +512,51 @@ def sample_albedo_at(longitudes_deg: numpy.ndarray, latitudes_deg: numpy.ndarray
         for band in range(band_count):
             result[band, index] = sample_texture(band + 1, longitudes_deg[index], latitudes_deg[index], equirectangular, equirectangular_parameters, north, north_parameters, south, south_parameters, switch_latitude_deg, body_radius_m)
     return result
+
+
+@numba.njit(parallel=True, cache=True)
+def observer_line_of_sight(longitudes_deg: numpy.ndarray, latitudes_deg: numpy.ndarray, observer: numpy.ndarray, lamp_height_m: float, step_m: float, steps: int, maximum_elevation_m: float, equirectangular: numpy.ndarray, equirectangular_parameters: numpy.ndarray, north: numpy.ndarray, north_parameters: numpy.ndarray, south: numpy.ndarray, south_parameters: numpy.ndarray, switch_latitude_deg: float, body_radius_m: float) -> numpy.ndarray:
+    count = longitudes_deg.size
+    visible = numpy.ones(count, dtype=numpy.bool_)
+    for index in numba.prange(count):
+        longitude_rad = math.radians(longitudes_deg[index])
+        latitude_rad = math.radians(latitudes_deg[index])
+        normal_x = math.cos(latitude_rad) * math.cos(longitude_rad)
+        normal_y = math.cos(latitude_rad) * math.sin(longitude_rad)
+        normal_z = math.sin(latitude_rad)
+        height_m = sample_texture(ELEVATION_LAYER, longitudes_deg[index], latitudes_deg[index], equirectangular, equirectangular_parameters, north, north_parameters, south, south_parameters, switch_latitude_deg, body_radius_m)
+        if math.isnan(height_m):
+            height_m = 0.0
+        start_radius = body_radius_m + height_m + lamp_height_m
+        surface_x, surface_y, surface_z = normal_x * start_radius, normal_y * start_radius, normal_z * start_radius
+        direction_x, direction_y, direction_z = observer[0] - surface_x, observer[1] - surface_y, observer[2] - surface_z
+        length = math.sqrt(direction_x**2 + direction_y**2 + direction_z**2)
+        direction_x, direction_y, direction_z = direction_x / length, direction_y / length, direction_z / length
+        if normal_x * direction_x + normal_y * direction_y + normal_z * direction_z <= 0.0:
+            visible[index] = False
+            continue
+        for step in range(1, steps + 1):
+            distance = step * step_m
+            point_x, point_y, point_z = surface_x + distance * direction_x, surface_y + distance * direction_y, surface_z + distance * direction_z
+            radius = math.sqrt(point_x**2 + point_y**2 + point_z**2)
+            if radius - body_radius_m > maximum_elevation_m:
+                break
+            longitude_deg = math.degrees(math.atan2(point_y, point_x))
+            latitude_deg = math.degrees(math.asin(min(1.0, max(-1.0, point_z / radius))))
+            terrain_m = sample_texture(ELEVATION_LAYER, longitude_deg, latitude_deg, equirectangular, equirectangular_parameters, north, north_parameters, south, south_parameters, switch_latitude_deg, body_radius_m)
+            if not math.isnan(terrain_m) and radius < body_radius_m + terrain_m:
+                visible[index] = False
+                break
+    return visible
+
+
+def beacon_colour(colorimetry: dict[str, Any], chromaticity_xy: list[float]) -> numpy.ndarray:
+    x_value, y_value = chromaticity_xy
+    target = numpy.array([x_value / y_value, 1.0, (1.0 - x_value - y_value) / y_value])
+    band_to_xyz = colorimetry["band_to_xyz"]
+    vector = numpy.linalg.solve(band_to_xyz, target).clip(0.0, None)
+    white_luminance = float((band_to_xyz @ numpy.ones(band_to_xyz.shape[1]))[LUMINANCE_ROW])
+    return vector * white_luminance / float((band_to_xyz @ vector)[LUMINANCE_ROW])
 
 
 def block_average(array: numpy.ndarray, factor: int) -> numpy.ndarray:
@@ -510,6 +599,12 @@ def expand_footprints(sources: pandas.DataFrame, kinds: list[str], scale_m: nump
     for column in FLUX_COLUMNS:
         repeated[column] = repeated[column] / samples
     return pandas.concat([sources[~sources["kind"].isin(kinds)], repeated], ignore_index=True)
+
+
+def spread_facing(sources: pandas.DataFrame, camera: Camera, body_radius_m: float) -> numpy.ndarray:
+    longitudes, latitudes = numpy.radians(sources["longitude_deg"].to_numpy()), numpy.radians(sources["latitude_deg"].to_numpy())
+    normals = numpy.column_stack([numpy.cos(latitudes) * numpy.cos(longitudes), numpy.cos(latitudes) * numpy.sin(longitudes), numpy.sin(latitudes)])
+    return (normals * (camera.observer_m - normals * body_radius_m)).sum(axis=1) > 0.0
 
 
 def source_radiance(sources: pandas.DataFrame, camera: Camera, body_radius_m: float, albedo: numpy.ndarray, bands_nm: list[int], colour_of: Any, lambert_factor: float) -> tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray, numpy.ndarray]:
@@ -579,25 +674,56 @@ def splat(radiance: numpy.ndarray, columns: numpy.ndarray, rows: numpy.ndarray, 
     return image.astype(numpy.float32)
 
 
-def psf_kernel(arcsec_per_px: float, optics: dict[str, Any]) -> numpy.ndarray:
-    oversampling = value_of(optics["kernel_oversampling"])
-    radius_px = math.ceil(value_of(optics["halo_radius_arcsec"]) / arcsec_per_px)
-    size = 2 * radius_px + 1
+def pixel_average(profile_radius_arcsec: numpy.ndarray, profile: numpy.ndarray, size: int, arcsec_per_px: float, oversampling: int) -> numpy.ndarray:
     fine = (numpy.arange(size * oversampling) + 0.5) / oversampling - size / 2.0
     x_px, y_px = numpy.meshgrid(fine, fine)
-    radius_arcsec = numpy.hypot(x_px, y_px) * arcsec_per_px
-    beta = value_of(optics["core_moffat_beta"])
-    alpha = value_of(optics["core_fwhm_arcsec"]) / (2.0 * math.sqrt(2.0 ** (1.0 / beta) - 1.0))
-    core = (1.0 + (radius_arcsec / alpha) ** 2) ** -beta
-    halo = numpy.where(radius_arcsec <= value_of(optics["halo_radius_arcsec"]), (1.0 + (radius_arcsec / value_of(optics["halo_core_arcsec"])) ** 2) ** (-value_of(optics["halo_power_index"]) / 2.0), 0.0)
-    wing = numpy.exp(-radius_arcsec / value_of(optics["wing_scale_arcsec"]))
+    values = numpy.interp(numpy.hypot(x_px, y_px) * arcsec_per_px, profile_radius_arcsec, profile, right=0.0)
+    return values.reshape(size, oversampling, size, oversampling).mean(axis=(1, 3))
+
+
+def airy_profile(maximum_arcsec: float, optics: dict[str, Any], wavelength_nm: float) -> tuple[numpy.ndarray, numpy.ndarray]:
+    diameter_m = value_of(optics["aperture_diameter_m"])
+    half_width_nm = value_of(optics["band_half_width_nm"])
+    wavelengths_nm = numpy.linspace(wavelength_nm - half_width_nm, wavelength_nm + half_width_nm, value_of(optics["band_samples"]))
+    ring_arcsec = math.degrees(float(wavelengths_nm.min()) / NANOMETRES_PER_METRE / diameter_m) * ARCSECONDS_PER_DEGREE
+    radius_arcsec = numpy.arange(0.0, maximum_arcsec + ring_arcsec, ring_arcsec / value_of(optics["airy_profile_steps_per_ring"]))
+    profile = numpy.zeros_like(radius_arcsec)
+    for sample_nm in wavelengths_nm:
+        argument = math.pi * diameter_m * numpy.radians(radius_arcsec / ARCSECONDS_PER_DEGREE) / (sample_nm / NANOMETRES_PER_METRE)
+        amplitude = numpy.ones_like(argument)
+        positive = argument > 0.0
+        amplitude[positive] = 2.0 * scipy.special.j1(argument[positive]) / argument[positive]
+        profile += amplitude**2 / sample_nm**2
+    return radius_arcsec, profile
+
+
+def psf_kernel(arcsec_per_px: float, optics: dict[str, Any], wavelength_nm: float) -> numpy.ndarray:
+    oversampling = value_of(optics["kernel_oversampling"])
+    halo_radius_arcsec = value_of(optics["halo_radius_arcsec"])
+    radius_px = math.ceil(halo_radius_arcsec / arcsec_per_px)
+    size = 2 * radius_px + 1
+    profile_radius = numpy.linspace(0.0, halo_radius_arcsec * math.sqrt(2.0) + arcsec_per_px, PROFILE_POINTS)
+    if optics["psf_model"] == "airy":
+        airy_radius, airy = airy_profile(halo_radius_arcsec * math.sqrt(2.0) + arcsec_per_px, optics, wavelength_nm)
+        core = pixel_average(airy_radius, airy, size, arcsec_per_px, oversampling)
+        inner_px = min(value_of(optics["airy_inner_radius_px"]), radius_px)
+        core[radius_px - inner_px: radius_px + inner_px + 1, radius_px - inner_px: radius_px + inner_px + 1] = pixel_average(airy_radius, airy, 2 * inner_px + 1, arcsec_per_px, value_of(optics["airy_inner_oversampling"]))
+    else:
+        beta = value_of(optics["core_moffat_beta"])
+        alpha = value_of(optics["core_fwhm_arcsec"]) / (2.0 * math.sqrt(2.0 ** (1.0 / beta) - 1.0))
+        core = pixel_average(profile_radius, (1.0 + (profile_radius / alpha) ** 2) ** -beta, size, arcsec_per_px, oversampling)
+    halo = pixel_average(profile_radius, numpy.where(profile_radius <= halo_radius_arcsec, (1.0 + (profile_radius / value_of(optics["halo_core_arcsec"])) ** 2) ** (-value_of(optics["halo_power_index"]) / 2.0), 0.0), size, arcsec_per_px, oversampling)
+    wing = pixel_average(profile_radius, numpy.exp(-profile_radius / value_of(optics["wing_scale_arcsec"])), size, arcsec_per_px, oversampling)
     halo_fraction, wing_fraction = value_of(optics["halo_energy_fraction"]), value_of(optics["wing_energy_fraction"])
-    kernel = (1.0 - halo_fraction - wing_fraction) * core / core.sum() + wing_fraction * wing / wing.sum() + halo_fraction * halo / halo.sum()
-    return kernel.reshape(size, oversampling, size, oversampling).sum(axis=(1, 3))
+    return (1.0 - halo_fraction - wing_fraction) * core / core.sum() + wing_fraction * wing / wing.sum() + halo_fraction * halo / halo.sum()
 
 
-def convolve(layer: numpy.ndarray, kernel: numpy.ndarray) -> numpy.ndarray:
-    return numpy.stack([scipy.signal.fftconvolve(layer[band], kernel, mode="same") for band in range(layer.shape[0])]).astype(numpy.float32)
+def psf_kernels(arcsec_per_px: float, optics: dict[str, Any], bands_nm: list[int]) -> numpy.ndarray:
+    return numpy.stack([psf_kernel(arcsec_per_px, optics, float(band_nm)) for band_nm in bands_nm])
+
+
+def convolve(layer: numpy.ndarray, kernels: numpy.ndarray) -> numpy.ndarray:
+    return numpy.stack([scipy.signal.fftconvolve(layer[band], kernels[band], mode="same") for band in range(layer.shape[0])]).astype(numpy.float32)
 
 
 def reinhard_extended(rgb: numpy.ndarray, white: float) -> numpy.ndarray:
@@ -606,12 +732,16 @@ def reinhard_extended(rgb: numpy.ndarray, white: float) -> numpy.ndarray:
     return rgb * (mapped / luminance)[None]
 
 
-def logarithmic_night(rgb: numpy.ndarray, earthshine_level: float, maximum: float) -> numpy.ndarray:
+def logarithmic_night(rgb: numpy.ndarray, earthshine_level: float, maximum: float, gamma: float, base_luminance: numpy.ndarray) -> numpy.ndarray:
     luminance = numpy.maximum(rgb[GREEN_CHANNEL], TINY)
     if maximum <= earthshine_level:
         return rgb
     floor = scipy.optimize.brentq(lambda value: math.log1p(earthshine_level / value) / math.log1p(maximum / value) - earthshine_level, earthshine_level * TINY, earthshine_level * LOG_FLOOR_SEARCH_LIMIT)
-    mapped = numpy.log1p(luminance / floor) / math.log1p(maximum / floor)
+    scale = math.log1p(maximum / floor)
+    mapped = numpy.log1p(luminance / floor) / scale
+    if gamma != 1.0:
+        base = numpy.minimum(numpy.log1p(numpy.maximum(base_luminance, 0.0) / floor) / scale, mapped)
+        mapped = base + (1.0 - base) * (numpy.maximum(mapped - base, 0.0) / numpy.maximum(1.0 - base, TINY)) ** gamma
     return rgb * (mapped / luminance)[None]
 
 
@@ -650,18 +780,34 @@ def node_flux_totals(sources: pandas.DataFrame, kinds: tuple[str, ...]) -> panda
     return sources.loc[selected, "flux_lm"].groupby(sources.loc[selected, "node_id"]).sum()
 
 
-def field_dimming(sources: pandas.DataFrame, totals: pandas.Series, reference_lm: float, exponent: float) -> numpy.ndarray:
+def node_dimming(sources: pandas.DataFrame, totals: pandas.Series, kinds: tuple[str, ...], reference_lm: float, exponent: float) -> numpy.ndarray:
     factor = numpy.ones(len(sources))
-    fields = sources["kind"].isin(FIELD_KINDS).to_numpy()
-    if exponent == 1.0 or not fields.any() or totals.empty:
+    selected = sources["kind"].isin(kinds).to_numpy()
+    if exponent == 1.0 or not selected.any() or totals.empty:
         return factor
-    node_total = totals.reindex(sources.loc[fields, "node_id"]).to_numpy(dtype=numpy.float64)
-    factor[fields] = (numpy.maximum(numpy.nan_to_num(node_total, nan=0.0), reference_lm) / reference_lm) ** (exponent - 1.0)
+    node_total = totals.reindex(sources.loc[selected, "node_id"]).to_numpy(dtype=numpy.float64)
+    factor[selected] = (numpy.maximum(numpy.nan_to_num(node_total, nan=0.0), reference_lm) / reference_lm) ** (exponent - 1.0)
     return factor
 
 
-def display_scale(sources: pandas.DataFrame, town_totals: pandas.Series, field_totals: pandas.Series, display: dict[str, Any]) -> numpy.ndarray:
-    return town_lift(sources, town_totals, value_of(display["town_light_exponent"])) * field_dimming(sources, field_totals, value_of(display["field_dimming_reference_lm"]), value_of(display["field_dimming_exponent"]))
+def node_totals_of(sources: pandas.DataFrame) -> dict[str, pandas.Series]:
+    return {"town": node_flux_totals(sources, TOWN_KINDS), "town_dimming": node_flux_totals(sources, TOWN_DIMMING_KINDS), "facility": node_flux_totals(sources, FACILITY_KINDS)}
+
+
+def display_scale(sources: pandas.DataFrame, node_totals: dict[str, pandas.Series], display: dict[str, Any]) -> numpy.ndarray:
+    reference_lm, exponent = value_of(display["node_dimming_reference_lm"]), value_of(display["node_dimming_exponent"])
+    return town_lift(sources, node_totals["town"], value_of(display["town_light_exponent"])) * node_dimming(sources, node_totals["town_dimming"], TOWN_DIMMING_KINDS, reference_lm, exponent) * node_dimming(sources, node_totals["facility"], FACILITY_KINDS, reference_lm, exponent) * road_dimming(sources, display)
+
+
+def road_dimming(sources: pandas.DataFrame, display: dict[str, Any]) -> numpy.ndarray:
+    return sources["kind"].map(value_of(display["road_display_factors"])).fillna(1.0).to_numpy(dtype=numpy.float64)
+
+
+def moon_white_balance(crescent_colour: numpy.ndarray, mode: str) -> numpy.ndarray:
+    if mode not in MOON_WHITE_BALANCE_MODES:
+        raise ValueError(f"moon_white_balance must be one of {MOON_WHITE_BALANCE_MODES}, got {mode}")
+    balance = 1.0 / crescent_colour if mode == "moon" else numpy.ones_like(crescent_colour)
+    return balance.astype(numpy.float32)[:, None, None]
 
 
 def town_lift(sources: pandas.DataFrame, totals: pandas.Series, exponent: float) -> numpy.ndarray:
@@ -722,7 +868,7 @@ def night_white(night_part: numpy.ndarray, frame_px: int, display: dict[str, Any
     return max(value_of(display["night_white_fraction"]) * float(block_average(night_part[GREEN_CHANNEL], factor).max()), value_of(display["night_white_minimum"]))
 
 
-def render_crop(context: StageContext, render_config: dict[str, Any], name: str, crop: dict[str, Any], body_radius_m: float, hapke: numpy.ndarray, hapke_grid: numpy.ndarray, standard_cosines: numpy.ndarray, sun_radius_rad: float, earth_phase_rad: float, spread: pandas.DataFrame, earth_ratio: numpy.ndarray, exposures: tuple[float, float, float], light_parameters: tuple[float, float], night_whites: dict[int, float], faint_reference: float, town_totals: pandas.Series, field_totals: pandas.Series) -> tuple[list[tuple[Path, str]], str]:
+def render_crop(context: StageContext, render_config: dict[str, Any], name: str, crop: dict[str, Any], body_radius_m: float, hapke: numpy.ndarray, hapke_grid: numpy.ndarray, standard_cosines: numpy.ndarray, sun_radius_rad: float, earth_phase_rad: float, spread: pandas.DataFrame, earth_ratio: numpy.ndarray, exposures: tuple[float, float, float], light_parameters: tuple[float, float], night_whites: dict[int, float], faint_reference: float, node_totals: dict[str, pandas.Series], moon_balance: numpy.ndarray) -> tuple[list[tuple[Path, str]], str]:
     bands_nm = value_of(render_config["albedo"]["bands_nm"])
     albedo_config = render_config["albedo"]
     photometry = render_config["photometry"]
@@ -754,20 +900,21 @@ def render_crop(context: StageContext, render_config: dict[str, Any], name: str,
     earth_layer = (earth_factor * (solar_illuminance_lx * earth_ratio)[:, None, None] / math.pi).astype(numpy.float32)
     spread_albedo = sample_albedo_at(spread["longitude_deg"].to_numpy(), spread["latitude_deg"].to_numpy(), len(bands_nm), *texture_arguments)
     radiance, columns, rows, visible = source_radiance(spread, camera, body_radius_m, spread_albedo, bands_nm, light_parameters[0], light_parameters[1])
-    lights = splat(radiance * display_scale(spread, town_totals, field_totals, display)[None], columns - column_offset, rows - row_offset, visible, size_px)
-    kernel = psf_kernel(math.degrees(camera.scale) * ARCSECONDS_PER_DEGREE, render_config["optics"])
+    lights = splat(radiance * display_scale(spread, node_totals, display)[None], columns - column_offset, rows - row_offset, visible, size_px)
+    kernel = psf_kernels(math.degrees(camera.scale) * ARCSECONDS_PER_DEGREE, render_config["optics"], bands_nm)
     sun_blurred, earth_blurred, lights_blurred = convolve(sun_layer, kernel), convolve(earth_layer, kernel), convolve(lift_faint_lights(lights, value_of(display["faint_light_exponent"]), faint_reference), kernel)
     sun_exposure, earth_exposure, day_white = exposures
-    day_display = reinhard_extended(sun_blurred * sun_exposure, day_white)
+    day_display = reinhard_extended(sun_blurred * (sun_exposure * moon_balance), day_white)
     saturation = value_of(albedo_config["colour_saturation"])
-    output_directory = context.output_directory / RENDER_DIRECTORY_NAME
+    output_directory = context.output_directory
     panels = []
     for gain in value_of(display["gains"]):
-        night_part = earth_blurred * earth_exposure + gain * earth_exposure * lights_blurred
+        night_base = earth_blurred * (earth_exposure * moon_balance)
+        night_part = night_base + gain * earth_exposure * lights_blurred
         path = output_directory / f"{context.grid_profile}_crop_{name}_hdr_gain{gain}.png"
-        save_png(path, apply_saturation(day_display + logarithmic_night(night_part, value_of(display["hdr_earthshine_level"]), night_whites[gain]), saturation), display)
+        save_png(path, apply_saturation(day_display + logarithmic_night(night_part, value_of(display["hdr_earthshine_level"]), night_whites[gain], value_of(display["night_light_gamma"]), night_base[GREEN_CHANNEL]), saturation), display)
         panels.append((path, f"x{gain}"))
-    line = f"- фрагмент {name}: {size_px} px масштаба {value_of(render_config['profiles']['full']['disk_diameter_px'])} px (пиксель {camera.scale * numpy.linalg.norm(camera.observer_m) / METRES_PER_KILOMETRE:.3f} km), центр {value_of(crop['centre_deg'])}, долгота {bounds_deg[0]:.1f}..{bounds_deg[1]:.1f}, широта {bounds_deg[2]:.1f}..{bounds_deg[3]:.1f}; текстуры 64 px/deg"
+    line = f"- crop {name}: {size_px} px at the scale of {value_of(render_config['profiles']['full']['disk_diameter_px'])} px (pixel {camera.scale * numpy.linalg.norm(camera.observer_m) / METRES_PER_KILOMETRE:.3f} km), centre {value_of(crop['centre_deg'])}, longitude {bounds_deg[0]:.1f}..{bounds_deg[1]:.1f}, latitude {bounds_deg[2]:.1f}..{bounds_deg[3]:.1f}; textures 64 px/deg"
     return panels, line
 
 
@@ -784,8 +931,7 @@ def save_crop_sheet(path: Path, panels: list[tuple[Path, str]], title: str) -> N
     pyplot.close(figure)
 
 
-def run(context: StageContext) -> None:
-    render_config = context.config["render"]
+def render_view(context: StageContext, render_config: dict[str, Any]) -> None:
     profile = render_config["profiles"][context.grid_profile]
     display = render_config["display"]
     optics = render_config["optics"]
@@ -795,7 +941,7 @@ def run(context: StageContext) -> None:
     body_radius_m = value_of(context.config["grids"]["body_radius_m"])
     grids = build_grids(context.config["grids"], context.grid_profile)
     bands_nm = value_of(render_config["albedo"]["bands_nm"])
-    output_directory = context.output_directory / RENDER_DIRECTORY_NAME
+    output_directory = context.output_directory
     output_directory.mkdir(parents=True, exist_ok=True)
     report = ["# 07_render", ""]
     camera = build_camera(render_config, profile, body_radius_m)
@@ -842,13 +988,15 @@ def run(context: StageContext) -> None:
     daylight_elevation_deg = value_of(lights_config["daylight_sun_elevation_deg"])
     in_daylight = facing_camera & (source_normals @ camera.sun_direction > math.sin(math.radians(daylight_elevation_deg)))
     source_count, switched_off = len(sources), int(in_daylight.sum())
-    town_totals = node_flux_totals(sources, TOWN_KINDS)
-    field_totals = node_flux_totals(sources, FIELD_KINDS)
+    node_totals = node_totals_of(sources)
+    town_totals, facility_totals = node_totals["town"], node_totals["facility"]
+    dimmed_totals = pandas.concat([node_totals["town_dimming"], node_totals["facility"]])
     sources = sources[~in_daylight].reset_index(drop=True)
     sun_temperature_k = value_of(sun["effective_temperature_k"])
     colorimetry = build_colorimetry(render_config["colorimetry"], bands_nm, sun_temperature_k)
     led_colours = colorimetry["led_colours"]
-    colour_of = lambda temperature: led_colours[min(led_colours, key=lambda cct: abs(cct - float(temperature)))]
+    red_beacon = beacon_colour(colorimetry, value_of(render_config["colorimetry"]["beacon_chromaticity_xy"]))
+    colour_of = lambda temperature: red_beacon if math.isnan(float(temperature)) else led_colours[min(led_colours, key=lambda cct: abs(cct - float(temperature)))]
     display = dict(display, colour_matrix=colorimetry["to_srgb"])
     render_config = dict(render_config, display=display)
     lambert_factor = value_of(emission["lambert_albedo_from_iof_factor"])
@@ -860,10 +1008,14 @@ def run(context: StageContext) -> None:
     source_scale_m = scale_m * (settlement_power_kw / value_of(scenario["growth"]["maximum_power_kw"])) ** (value_of(lights_config["footprint_area_exponent"]) / 2.0)
     rng = numpy.random.default_rng(value_of(scenario["seed"]) + value_of(lights_config["footprint_seed_offset"]))
     spread = expand_footprints(sources, lights_config["footprint_kinds"], source_scale_m, value_of(lights_config["footprint_samples"]), value_of(lights_config["footprint_clusters"]), value_of(lights_config["footprint_cluster_scale_fraction"]), rng, body_radius_m)
+    line_of_sight = observer_line_of_sight(spread["longitude_deg"].to_numpy(), spread["latitude_deg"].to_numpy(), camera.observer_m, value_of(lights_config["lamp_height_m"]), shadow_step_m, shadow_steps, maximum_elevation_m, *texture_arguments)
+    facing_spread = spread_facing(spread, camera, body_radius_m)
+    hidden_count, hidden_flux_lm, facing_flux_lm = int((facing_spread & ~line_of_sight).sum()), float(spread["flux_lm"].to_numpy()[facing_spread & ~line_of_sight].sum()), float(spread["flux_lm"].to_numpy()[facing_spread].sum())
+    spread.loc[~line_of_sight, list(FLUX_COLUMNS)] = 0.0
     spread_albedo = sample_albedo_at(spread["longitude_deg"].to_numpy(), spread["latitude_deg"].to_numpy(), len(bands_nm), *texture_arguments)
     spread_radiance, spread_columns, spread_rows, spread_visible = source_radiance(spread, camera, body_radius_m, spread_albedo, bands_nm, colour_of, lambert_factor)
     lights = splat(spread_radiance, spread_columns, spread_rows, spread_visible, camera.frame_px)
-    display_lights = splat(spread_radiance * display_scale(spread, town_totals, field_totals, display)[None], spread_columns, spread_rows, spread_visible, camera.frame_px)
+    display_lights = splat(spread_radiance * display_scale(spread, node_totals, display)[None], spread_columns, spread_rows, spread_visible, camera.frame_px)
     del spread_radiance
     for linear_name in ("moon_sunlit_linear_cd_m2.tif", "moon_earthshine_linear_cd_m2.tif", "lights_linear_cd_m2.tif"):
         (output_directory / linear_name).unlink(missing_ok=True)
@@ -871,42 +1023,46 @@ def run(context: StageContext) -> None:
     tifffile.imwrite(output_directory / "moon_earthshine_linear_cd_m2.tif", earth_layer, planarconfig="separate")
     tifffile.imwrite(output_directory / "lights_linear_cd_m2.tif", lights, planarconfig="separate")
     arcsec_per_px = math.degrees(camera.scale) * ARCSECONDS_PER_DEGREE
-    kernel = psf_kernel(arcsec_per_px, optics)
+    kernel = psf_kernels(arcsec_per_px, optics, bands_nm)
     faint_reference = float(display_lights[GREEN_CHANNEL].max())
     sun_blurred, earth_blurred, lights_blurred = convolve(sun_layer, kernel), convolve(earth_layer, kernel), convolve(lift_faint_lights(display_lights, value_of(display["faint_light_exponent"]), faint_reference), kernel)
     del display_lights
     sun_exposure = value_of(display["hdr_crescent_level"]) / crescent_p99
     earth_exposure = value_of(display["hdr_earthshine_level"]) / float(numpy.median(earth_layer[GREEN_CHANNEL][night]))
-    day_part = sun_blurred * sun_exposure
-    day_display = reinhard_extended(day_part, float(numpy.max(day_part[GREEN_CHANNEL])))
-    night_moon = earth_blurred * earth_exposure
-    photo_exposure = value_of(display["earthshine_display_level"]) / earthshine_median
-    photo_moon = (sun_blurred + earth_blurred) * photo_exposure
-    saturation = value_of(render_config["albedo"]["colour_saturation"])
     crescent_colour = numpy.array([float(numpy.median(sun_layer[band][day])) for band in range(len(bands_nm))]) / float(numpy.median(sun_layer[GREEN_CHANNEL][day]))
-    sky_colour = crescent_colour * (numpy.array(bands_nm, dtype=numpy.float64) / bands_nm[GREEN_CHANNEL]) ** -value_of(display["sky_scattering_exponent"])
+    moon_balance_mode = value_of(render_config["moon_white_balance"])
+    moon_balance = moon_white_balance(crescent_colour, moon_balance_mode)
+    balanced_colour = crescent_colour * moon_balance[:, 0, 0]
+    day_part = sun_blurred * (sun_exposure * moon_balance)
+    day_display = reinhard_extended(day_part, float(numpy.max(day_part[GREEN_CHANNEL])))
+    night_moon = earth_blurred * (earth_exposure * moon_balance)
+    photo_exposure = value_of(display["earthshine_display_level"]) / earthshine_median
+    photo_moon = (sun_blurred + earth_blurred) * (photo_exposure * moon_balance)
+    saturation = value_of(render_config["albedo"]["colour_saturation"])
+    sky_colour = balanced_colour * (numpy.array(bands_nm, dtype=numpy.float64) / bands_nm[GREEN_CHANNEL]) ** -value_of(display["sky_scattering_exponent"])
     sky = (value_of(display["sky_background_fraction"]) * value_of(display["hdr_earthshine_level"]) * sky_colour / sky_colour[GREEN_CHANNEL])[:, None, None].astype(numpy.float32)
     written: dict[tuple[str, int], Path] = {}
     mineral_panels: list[tuple[Path, str]] = []
     final_tiffs: list[Path] = []
     night_whites: dict[int, float] = {}
+    night_base_luminance = night_moon[GREEN_CHANNEL] + sky[GREEN_CHANNEL]
     for gain in value_of(display["gains"]):
         hdr_path = output_directory / f"{context.grid_profile}_hdr_gain{gain}.png"
         night_part = night_moon + sky + gain * earth_exposure * lights_blurred
         night_whites[gain] = night_white(night_part, camera.frame_px, display)
-        night_display = logarithmic_night(night_part, value_of(display["hdr_earthshine_level"]), night_whites[gain])
+        night_display = logarithmic_night(night_part, value_of(display["hdr_earthshine_level"]), night_whites[gain], value_of(display["night_light_gamma"]), night_base_luminance)
         save_png(hdr_path, apply_saturation(day_display + night_display, saturation), display)
         if gain in value_of(display["final_gains"]):
             for factor in value_of(display["mineral_saturation_factors"]):
                 mineral_path = output_directory / f"{context.grid_profile}_hdr_gain{gain}_minerals{factor:g}.png"
-                mineral_frame = apply_saturation(mineral_contrast(day_display, crescent_colour, factor), saturation) + apply_saturation(night_display, saturation)
+                mineral_frame = apply_saturation(mineral_contrast(day_display, balanced_colour, factor), saturation) + apply_saturation(night_display, saturation)
                 save_png(mineral_path, mineral_frame, display)
                 if value_of(display["final_tiff_16bit"]):
                     tiff_path = mineral_path.with_suffix(".tif")
                     save_tiff16(tiff_path, mineral_frame, display)
                     final_tiffs.append(tiff_path)
                 del mineral_frame
-                mineral_panels.append((mineral_path, f"огни x{gain}, цвет серпа x{factor:g}"))
+                mineral_panels.append((mineral_path, f"lights x{gain}, crescent colour x{factor:g}"))
         photo_path = output_directory / f"{context.grid_profile}_photo_gain{gain}.png"
         save_png(photo_path, apply_saturation(photo_moon + gain * photo_exposure * lights_blurred, saturation), display)
         written[("hdr", gain)], written[("photo", gain)] = hdr_path, photo_path
@@ -917,15 +1073,15 @@ def run(context: StageContext) -> None:
     zoom_column = round((zoom_offset @ camera.right_axis) / zoom_depth / camera.scale + camera.frame_px / 2.0)
     zoom_row = round(camera.frame_px / 2.0 - (zoom_offset @ camera.up_axis) / zoom_depth / camera.scale)
     zoom_half = round(value_of(display["zoom_fraction"]) * camera.frame_px / 2.0)
-    panels = [(written[("hdr", gain)], f"HDR x{gain}") for gain in gains] + [(written[("photo", gains[-2])], f"фото x{gains[-2]} (одна экспозиция)")]
-    save_sheet(context.qa_directory / SHEET_FILE_NAME, panels, (written[("hdr", gains[-2])], f"HDR x{gains[-2]}, увеличенный фрагмент", (zoom_row, zoom_column, zoom_half)), f"Рендер {value_of(profile['disk_diameter_px'])} px: варианты единого усиления огней")
+    panels = [(written[("hdr", gain)], f"HDR x{gain}") for gain in gains] + [(written[("photo", gains[-2])], f"photo x{gains[-2]} (single exposure)")]
+    save_sheet(context.qa_directory / SHEET_FILE_NAME, panels, (written[("hdr", gains[-2])], f"HDR x{gains[-2]}, zoomed crop", (zoom_row, zoom_column, zoom_half)), f"Render {value_of(profile['disk_diameter_px'])} px: uniform light gain variants")
     if mineral_panels:
-        save_crop_sheet(context.qa_directory / MINERALS_SHEET_FILE_NAME, mineral_panels, f"HDR x{', x'.join(str(value) for value in value_of(display['final_gains']))}: минеральная насыщенность только освещённого серпа (ХУДОЖЕСТВЕННОЕ РЕШЕНИЕ, заявляется в подписи)")
+        save_crop_sheet(context.qa_directory / MINERALS_SHEET_FILE_NAME, mineral_panels, f"HDR x{', x'.join(str(value) for value in value_of(display['final_gains']))}: mineral saturation of the sunlit crescent only (artistic choice, stated in the caption)")
     crop_lines = []
     if context.grid_profile != FULL_PROFILE_NAME:
         for crop_name, crop in render_config.get("final_scale_crops", {}).items():
-            crop_panels, crop_line = render_crop(context, render_config, crop_name, crop, body_radius_m, hapke, hapke_grid, standard_cosines, sun_radius_rad, earth_phase_rad, spread, earth_ratio, (sun_exposure, earth_exposure, float(numpy.max(day_part[GREEN_CHANNEL]))), (colour_of, lambert_factor), night_whites, faint_reference, town_totals, field_totals)
-            save_crop_sheet(context.qa_directory / f"07_render_crop_{crop_name}.png", crop_panels, f"Фрагмент в масштабе финального кадра (100 %): {crop_name}, HDR, усиление огней")
+            crop_panels, crop_line = render_crop(context, render_config, crop_name, crop, body_radius_m, hapke, hapke_grid, standard_cosines, sun_radius_rad, earth_phase_rad, spread, earth_ratio, (sun_exposure, earth_exposure, float(numpy.max(day_part[GREEN_CHANNEL]))), (colour_of, lambert_factor), night_whites, faint_reference, node_totals, moon_balance)
+            save_crop_sheet(context.qa_directory / f"07_render_crop_{crop_name}.png", crop_panels, f"Crop at final-frame scale (100 %): {crop_name}, HDR, light gain")
             crop_lines.append(crop_line)
     kinds = sources["kind"].to_numpy()
     tower_radiance = point_radiance[GREEN_CHANNEL][point_visible & numpy.char.startswith(kinds.astype(str), "tower")]
@@ -935,34 +1091,64 @@ def run(context: StageContext) -> None:
     tower_median = float(numpy.median(tower_radiance))
     habitat_maximum = float(numpy.max(habitat_radiance))
     subsolar = camera.sun_direction
+    road_factors = value_of(display["road_display_factors"])
+    road_flux_lm = float(sources.loc[sources["kind"].isin(list(road_factors)), "flux_lm"].sum())
     report += [
-        "", "## Геометрия", "",
-        f"- диск {value_of(profile['disk_diameter_px'])} px в кадре {camera.frame_px} px; пиксель на центре диска {camera.scale * distance_m / METRES_PER_KILOMETRE:.2f} km = {arcsec_per_px:.3f} угл. с",
-        f"- фазовый угол {math.degrees(camera.phase_angle_rad):.2f} град (освещено {value_of(render_config['geometry']['illuminated_fraction']):.0%}); подсолнечная точка {math.degrees(math.atan2(subsolar[1], subsolar[0])):.2f} E, {math.degrees(math.asin(subsolar[2])):.2f} N",
-        f"- фаза Земли с Луны {math.degrees(earth_phase_from_moon_rad):.2f} град, закон Ламберта {lambert_phase:.3f}; освещённость от Земли / солнечная по полосам {', '.join(f'{band} nm: {ratio:.3g}' for band, ratio in zip(bands_nm, earth_ratio))}",
-        f"- освещённость от Земли (566 nm) {solar_illuminance_lx * earth_ratio[GREEN_CHANNEL]:.2f} lx",
-        "", "## Цвет (CIE 1931, D-047)", "",
-        f"- серп (медиана, относительно Солнца) в полосах {bands_nm} nm: {', '.join(f'{value:.3f}' for value in crescent_colour)}; xy после адаптации к белому Солнцу: {', '.join(f'{value:.4f}' for value in chromaticity(numpy.linalg.solve(numpy.asarray(value_of(render_config['colorimetry']['xyz_to_linear_srgb'])), colorimetry['to_srgb'] @ crescent_colour)))}",
-        f"- B-V серпа минус B-V Солнца по спектру полос: {colour_index_difference(crescent_colour, colorimetry, value_of(render_config['colorimetry']['check_effective_wavelengths_nm'])['B'], value_of(render_config['colorimetry']['check_effective_wavelengths_nm'])['V']):.3f} mag (наблюдения: {value_of(render_config['colorimetry']['check_moon_minus_sun_b_v'])} mag, Thejll et al. 2014)",
-        f"- огни (линейный sRGB при G=1): " + "; ".join(f"{cct:.0f} K: " + ", ".join(f"{value:.3f}" for value in colorimetry['to_srgb'] @ vector) for cct, vector in colorimetry['led_colours'].items()),
-        f"- огни выключены там, где Солнце над гладким горизонтом места (высота > {daylight_elevation_deg:g} град, тени рельефа не учитываются, D-060): {switched_off} из {source_count} источников",
-        "", "## Яркости (без усиления)", "",
-        f"- пепельный свет, медиана ночной части: {earthshine_median:.4f} cd/m2 (в 06_emission была оценка 0.3)",
-        f"- освещённый серп: медиана {float(numpy.median(sunlit_values)):.1f}, p{CRESCENT_PERCENTILE} {crescent_p99:.1f} cd/m2; серп / пепельный свет ~{crescent_p99 / earthshine_median:.0f}",
-        f"- самый яркий посёлок (точечный) в пикселе: {habitat_maximum:.4g} cd/m2 = {habitat_maximum / earthshine_median:.3g} x пепельного света",
-        f"- одна мачта (медиана) в пикселе: {tower_median:.3g} cd/m2 = {tower_median / earthshine_median:.3g} x пепельного света",
-        f"- усиление, при котором мачта равна пепельному свету: {earthshine_median / tower_median:.3g} на этом разрешении, {earthshine_median / tower_median / pixel_area_ratio:.3g} на {final_px} px",
-        "", "## Свечение и HDR", "",
-        f"- площадка посёлка, предприятия, космодрома: экспоненциальный профиль, масштаб {scale_m:.0f} m у узла {value_of(scenario['growth']['maximum_power_kw']) / 1000:.0f} MW ({value_of(lights_config['footprint_light_fraction']):.0%} света в радиусе {footprint_radius_m:.0f} m), растёт как мощность^{value_of(lights_config['footprint_area_exponent']) / 2.0:.3f}: от {numpy.nanmin(source_scale_m):.0f} до {numpy.nanmax(source_scale_m):.0f} m; {value_of(lights_config['footprint_samples'])} подисточников",
-        f"- PSF: ядро Моффата FWHM {value_of(optics['core_fwhm_arcsec'])} угл. с, beta {value_of(optics['core_moffat_beta'])}; экспоненциальное крыло {value_of(optics['wing_energy_fraction']):.0%}, масштаб {value_of(optics['wing_scale_arcsec'])} угл. с; ореол r^-{value_of(optics['halo_power_index'])}, доля {value_of(optics['halo_energy_fraction']):.0%}, до {value_of(optics['halo_radius_arcsec'])} угл. с (ядро {kernel.shape[0]} px)",
-        f"- HDR: серп и пепельная часть экспонированы раздельно; пепельная часть поднята относительно серпа в {earth_exposure / sun_exposure:.0f} раз; тоновая кривая Reinhard extended",
-        f"- белая точка ночной шкалы: {value_of(display['night_white_fraction']):g} от самого яркого огня на масштабе кадра {value_of(display['night_white_reference_frame_px'])} px (D-060); " + "; ".join(f"x{gain}: {white:.3g}" for gain, white in night_whites.items()),
-        f"- подъём тусклых огней до PSF: яркость пикселя огней x (L / L_max)^({value_of(display['faint_light_exponent']):g} - 1), L_max = {faint_reference:.4g} cd/m2 - самый яркий пиксель огней; самый яркий не меняется (D-062); финальные кадры: огни x{', x'.join(str(value) for value in value_of(display['final_gains']))}, цвет серпа x{', x'.join(f'{value:g}' for value in value_of(display['mineral_saturation_factors']))}",
-        f"- подъём посёлков (жильё и промзона узла) до PSF: свет узла x (F / F_max)^({value_of(display['town_light_exponent']):g} - 1), F - полный поток узла, F_max = {float(town_totals.max()) / 1e6:.0f} Mlm - крупнейший город; медианный посёлок ярче в {(float(town_totals.median()) / float(town_totals.max())) ** (value_of(display['town_light_exponent']) - 1.0):.1f} раза; дороги, мачты, поля харвестеров и электростанции не меняются (D-064)",
-        f"- приглушение полей харвестеров до PSF: свет поля x (max(F, F_ref) / F_ref)^({value_of(display['field_dimming_exponent']):g} - 1), F_ref = {value_of(display['field_dimming_reference_lm']) / 1e6:g} Mlm; крупнейшее поле {float(field_totals.max()) / 1e6:.0f} Mlm показано как {float(field_totals.max()) * (float(field_totals.max()) / value_of(display['field_dimming_reference_lm'])) ** (value_of(display['field_dimming_exponent']) - 1.0) / 1e6:.0f} Mlm; поля слабее F_ref не меняются (D-065)",
-        "", "## Фрагменты в масштабе финального кадра", "", *crop_lines,
-        "", "## Файлы (data/out/<сетка>/render)", "", *[f"- {name}" for name in ["moon_sunlit_linear_cd_m2.tif", "moon_earthshine_linear_cd_m2.tif", "lights_linear_cd_m2.tif", *sorted(path.name for path in written.values()), *[f"{path.name} (16 bit sRGB, ICC)" for path in final_tiffs]]],
-        f"- лист вариантов: qa/<сетка>/{SHEET_FILE_NAME}",
+        "", "## Geometry", "",
+        f"- disk {value_of(profile['disk_diameter_px'])} px in a frame of {camera.frame_px} px; pixel at disk centre {camera.scale * distance_m / METRES_PER_KILOMETRE:.2f} km = {arcsec_per_px:.3f} arcsec",
+        f"- phase angle {math.degrees(camera.phase_angle_rad):.2f} deg (illuminated {value_of(render_config['geometry']['illuminated_fraction']):.0%}); subsolar point {math.degrees(math.atan2(subsolar[1], subsolar[0])):.2f} E, {math.degrees(math.asin(subsolar[2])):.2f} N",
+        f"- Earth phase seen from the Moon {math.degrees(earth_phase_from_moon_rad):.2f} deg, Lambert law {lambert_phase:.3f}; earthshine / solar illuminance by band {', '.join(f'{band} nm: {ratio:.3g}' for band, ratio in zip(bands_nm, earth_ratio))}",
+        f"- illuminance from Earth (566 nm) {solar_illuminance_lx * earth_ratio[GREEN_CHANNEL]:.2f} lx",
+        "- shading: sunlit part by the terrain normal, the sphere normal where the terrain normal faces away from the observer (D-075); earthshine part by the sphere normal - Earth light comes from the observer's direction, so terrain shadows and relief shading are not visible (D-076)",
+        f"- moment (D-075): {value_of(render_config.get('view_date', 'not set'))}",
+        f"- view (D-073): sub-observer point {value_of(render_config['geometry']['sub_observer_latitude_deg']):.2f} N, {value_of(render_config['geometry']['sub_observer_longitude_deg']):.2f} E; subsolar latitude {value_of(render_config['geometry']['subsolar_latitude_deg']):.2f} deg; Earth-Moon distance {value_of(render_config['geometry']['earth_moon_distance_km']):.0f} km; bright limb {value_of(render_config['geometry']['bright_limb_side'])}",
+        "", "## Colour (CIE 1931, D-047)", "",
+        f"- crescent (median, relative to the Sun) in bands {bands_nm} nm: {', '.join(f'{value:.3f}' for value in crescent_colour)}; xy after adaptation to a white Sun: {', '.join(f'{value:.4f}' for value in chromaticity(numpy.linalg.solve(numpy.asarray(value_of(render_config['colorimetry']['xyz_to_linear_srgb'])), colorimetry['to_srgb'] @ crescent_colour)))}",
+        f"- crescent B-V minus solar B-V from the band spectrum: {colour_index_difference(crescent_colour, colorimetry, value_of(render_config['colorimetry']['check_effective_wavelengths_nm'])['B'], value_of(render_config['colorimetry']['check_effective_wavelengths_nm'])['V']):.3f} mag (observed: {value_of(render_config['colorimetry']['check_moon_minus_sun_b_v'])} mag, Thejll et al. 2014)",
+        f"- Moon white balance (D-073): {moon_balance_mode}; band multipliers {', '.join(f'{value:.3f}' for value in moon_balance[:, 0, 0])}; mineral contrast around {', '.join(f'{value:.3f}' for value in balanced_colour)}; lights not rebalanced",
+        "- lights (linear sRGB at G=1): " + "; ".join(f"{cct:.0f} K: " + ", ".join(f"{value:.3f}" for value in colorimetry['to_srgb'] @ vector) for cct, vector in colorimetry['led_colours'].items()),
+        f"- red beacons (D-066): xy {', '.join(f'{value:g}' for value in value_of(render_config['colorimetry']['beacon_chromaticity_xy']))}, linear sRGB at white luminance: " + ", ".join(f"{value:.3f}" for value in colorimetry['to_srgb'] @ red_beacon),
+        f"- lights switched off where the Sun is above the smooth local horizon (elevation > {daylight_elevation_deg:g} deg, terrain shadows ignored, D-060): {switched_off} of {source_count} sources",
+        f"- lights hidden from the observer by terrain (ray from a point {value_of(lights_config['lamp_height_m']):g} m above terrain towards the observer, step {shadow_step_m:.0f} m, D-066): {hidden_count} of {int(facing_spread.sum())} facing the observer, {hidden_flux_lm / max(facing_flux_lm, TINY):.2%} of their flux",
+        "", "## Luminances (no gain)", "",
+        f"- earthshine, median of the night side: {earthshine_median:.4f} cd/m2 (06_emission estimate was 0.3)",
+        f"- sunlit crescent: median {float(numpy.median(sunlit_values)):.1f}, p{CRESCENT_PERCENTILE} {crescent_p99:.1f} cd/m2; crescent / earthshine ~{crescent_p99 / earthshine_median:.0f}",
+        f"- brightest settlement lamp in a pixel: {habitat_maximum:.4g} cd/m2 = {habitat_maximum / earthshine_median:.3g} x earthshine",
+        f"- one mast (median) in a pixel: {tower_median:.3g} cd/m2 = {tower_median / earthshine_median:.3g} x earthshine",
+        f"- gain at which a mast equals earthshine: {earthshine_median / tower_median:.3g} at this resolution, {earthshine_median / tower_median / pixel_area_ratio:.3g} at {final_px} px",
+        "", "## Glow and HDR", "",
+        f"- settlement lights (D-066): individual lamps of {value_of(emission['lamps']['lamp_flux_lm']):g} lm in Neyman-Scott quarters, placed in 06_emission; render-side footprint expansion off (lights.footprint_kinds = {lights_config['footprint_kinds']})",
+        (f"- PSF (D-068): diffraction of a {value_of(optics['aperture_diameter_m']):g} m circular aperture, bands {', '.join(str(band) for band in bands_nm)} nm each +-{value_of(optics['band_half_width_nm']):g} nm, pixel-averaged; " if optics["psf_model"] == "airy" else f"- PSF: Moffat core FWHM {value_of(optics['core_fwhm_arcsec'])} arcsec, beta {value_of(optics['core_moffat_beta'])}; ") + f"exponential wing {value_of(optics['wing_energy_fraction']):.2%}, scale {value_of(optics['wing_scale_arcsec'])} arcsec; halo r^-{value_of(optics['halo_power_index'])}, fraction {value_of(optics['halo_energy_fraction']):.2%}, up to {value_of(optics['halo_radius_arcsec'])} arcsec (kernel {kernel.shape[1]} px); central pixel holds " + ", ".join(f"{band} nm {kernel[index, kernel.shape[1] // 2, kernel.shape[2] // 2]:.2f}" for index, band in enumerate(bands_nm)) + " of a centred point",
+        f"- HDR: crescent and earthshine exposed separately; earthshine raised relative to the crescent by x{earth_exposure / sun_exposure:.0f}; tone curve Reinhard extended",
+        f"- night tone curve (D-077, D-078): the light contribution only, v -> b + (1 - b) x ((v - b) / (1 - b))^{value_of(display['night_light_gamma']):g}, b - the same curve for the Moon in earthshine and the sky without lights; the earthshine side keeps its contrast",
+        f"- night scale white point: {value_of(display['night_white_fraction']):g} of the brightest light at frame scale {value_of(display['night_white_reference_frame_px'])} px (D-060); " + "; ".join(f"x{gain}: {white:.3g}" for gain, white in night_whites.items()),
+        f"- faint light lift before PSF: light pixel x (L / L_max)^({value_of(display['faint_light_exponent']):g} - 1), L_max = {faint_reference:.4g} cd/m2 - brightest light pixel; the brightest is unchanged (D-062); final frames: lights x{', x'.join(str(value) for value in value_of(display['final_gains']))}, crescent colour x{', x'.join(f'{value:g}' for value in value_of(display['mineral_saturation_factors']))}",
+        f"- settlement lift before PSF (all settlement zones of a node): node light x (F / F_max)^({value_of(display['town_light_exponent']):g} - 1), F - total node flux, F_max = {float(town_totals.max()) / 1e6:.0f} Mlm - largest town; median settlement brighter by x{(float(town_totals.median()) / float(town_totals.max())) ** (value_of(display['town_light_exponent']) - 1.0):.1f}; roads, masts, stations, plants and fields not lifted (D-064)",
+        f"- node dimming before PSF (D-065, D-068): light of a settlement (all zones and spaceport) or a facility (plant, pits, harvester field) x (max(F, F_ref) / F_ref)^({value_of(display['node_dimming_exponent']):g} - 1), F_ref = {value_of(display['node_dimming_reference_lm']) / 1e6:g} Mlm; brightest node {float(dimmed_totals.max()) / 1e6:.0f} Mlm shown as {float(dimmed_totals.max()) * (float(dimmed_totals.max()) / value_of(display['node_dimming_reference_lm'])) ** (value_of(display['node_dimming_exponent']) - 1.0) / 1e6:.0f} Mlm; {int((town_totals > value_of(display['node_dimming_reference_lm'])).sum())} settlements and {int((facility_totals > value_of(display['node_dimming_reference_lm'])).sum())} facilities dimmed",
+        "- road lights before PSF (D-074): " + ", ".join(f"{name} x{factor:g}" for name, factor in road_factors.items()) + f"; {road_flux_lm / 1e6:.0f} of {float(sources['flux_lm'].sum()) / 1e6:.0f} Mlm of the lights left on",
+        "", "## Crops at final-frame scale", "", *crop_lines,
+        "", f"## Files ({output_directory.relative_to(PROJECT_ROOT).as_posix()})", "", *[f"- {name}" for name in ["moon_sunlit_linear_cd_m2.tif", "moon_earthshine_linear_cd_m2.tif", "lights_linear_cd_m2.tif", *sorted([path.name for path in written.values()] + [path.name for path, _ in mineral_panels]), *[f"{path.name} (16 bit sRGB, ICC)" for path in final_tiffs]]],
+        f"- gain sheet: {(context.qa_directory / SHEET_FILE_NAME).relative_to(PROJECT_ROOT).as_posix()}",
     ]
     (context.qa_directory / REPORT_FILE_NAME).write_text("\n".join(report) + "\n", encoding="utf-8")
     print("\n".join(report), flush=True)
+
+
+def view_config(render_config: dict[str, Any], view: dict[str, Any]) -> dict[str, Any]:
+    geometry = {**render_config["geometry"], **(view.get("geometry") or {})}
+    return {**render_config, "geometry": geometry, "moon_white_balance": view["moon_white_balance"], "view_date": view.get("date", "not set")}
+
+
+def run(context: StageContext) -> None:
+    render_config = context.config["render"]
+    views = render_config["views"]
+    for view_name in value_of(views["active"]):
+        view = views[view_name]
+        directory = str(value_of(view["directory"]))
+        view_context = dataclasses.replace(context, output_directory=context.output_directory / directory, qa_directory=context.qa_directory / directory)
+        view_context.output_directory.mkdir(parents=True, exist_ok=True)
+        view_context.qa_directory.mkdir(parents=True, exist_ok=True)
+        configured = view_config(render_config, view)
+        geometry = configured["geometry"]
+        print(f"view {view_name}: illuminated fraction {value_of(geometry['illuminated_fraction']):.2f}, sub-observer point {value_of(geometry['sub_observer_latitude_deg']):.2f} N {value_of(geometry['sub_observer_longitude_deg']):.2f} E, Moon white balance {value_of(configured['moon_white_balance'])}, moment {value_of(configured['view_date'])}, frames in {view_context.output_directory}", flush=True)
+        render_view(view_context, configured)

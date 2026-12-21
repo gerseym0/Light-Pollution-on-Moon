@@ -176,6 +176,6 @@ def run(context: StageContext) -> None:
     figure.tight_layout()
     figure.savefig(context.qa_directory / PREVIEW_FILE_NAME, dpi=FIGURE_DPI)
     pyplot.close(figure)
-    report = ["# 04_sites", "", f"Кандидатов: {len(candidates)}; выбрано первых узлов: {len(initial)}", "", "## Первые узлы", "", initial.drop(columns="geometry").round(3).to_string(index=False), "", "## Топ-20 кандидатов по TOPSIS", "", candidates.drop(columns="geometry").head(20).round(3).to_string(index=False)]
+    report = ["# 04_sites", "", f"Candidates: {len(candidates)}; initial nodes selected: {len(initial)}", "", "## Initial nodes", "", initial.drop(columns="geometry").round(3).to_string(index=False), "", "## Top 20 candidates by TOPSIS", "", candidates.drop(columns="geometry").head(20).round(3).to_string(index=False)]
     (context.qa_directory / REPORT_FILE_NAME).write_text("\n".join(report) + "\n", encoding="utf-8")
     print(initial.drop(columns="geometry").round(3).to_string(index=False), flush=True)

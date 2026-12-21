@@ -17,6 +17,9 @@ import pyproj
 import rasterio
 import scipy.ndimage
 import scipy.optimize
+import scipy.sparse
+import scipy.sparse.csgraph
+import scipy.spatial
 import shapely
 from rasterio.windows import Window
 
@@ -25,7 +28,7 @@ from pipeline.common.config import value_of
 from pipeline.common.grids import GEOGRAPHIC_CRS, GridSpec, build_grids, cell_area_m2, metres_per_degree
 from pipeline.common.previews import PREVIEW_MAXIMUM_PIXELS
 from pipeline.common.raster_io import FLOAT_PREDICTOR, GDAL_THREAD_SETTING, TILE_SIZE_PX
-from pipeline.common.spherical import unit_vectors
+from pipeline.common.spherical import geometry_vertices_deg, unit_vectors
 from pipeline.common.stage import StageContext
 
 CONFIG_DEPENDENCIES = ("grids", "scenario")
@@ -36,12 +39,17 @@ SUITABILITY_DIRECTORY_NAME = "suitability"
 EMISSION_DIRECTORY_NAME = "emission"
 REPORT_FILE_NAME = "06_emission_report.md"
 WATTS_PER_KILOWATT = 1000.0
+KILOGRAMS_PER_TONNE = 1000.0
 METRES_PER_KILOMETRE = 1000.0
 HOURS_PER_YEAR = 8766.0
 KILOMETRES_PER_MILE = 1.609344
 HEMISPHERE_STEradians = 2.0 * math.pi
 DISPLAY_FLOOR_CD_M2 = 1.0e-4
 MINIMUM_COS_LATITUDE = 1.0e-3
+TINY_RADIUS_M = 1.0
+MINIMUM_ROUTE_CELLS = 4
+ROUTE_NEIGHBOUR_OFFSETS = ((0, 1), (1, -1), (1, 0), (1, 1))
+DERIVED_DIRECTORY_NAME = "derived"
 LIGHTS_DISPLAY_FLOOR_CD_M2 = 1.0e-6
 DISPLAY_DILATION_PX = 7
 FIGURE_WIDTH_IN = 16.0
@@ -192,28 +200,190 @@ def clark_scale_m(radius_m: float, light_fraction: float) -> float:
     return radius_m / ratio
 
 
-def spread_over_terrain(record: dict[str, Any], index: GridIndex, reader: CellReader, radius_m: float, footprint: dict[str, Any], samples: int, body_radius_m: float, rng: numpy.random.Generator) -> list[dict[str, Any]]:
-    scale_m = clark_scale_m(radius_m, value_of(footprint["light_fraction"]))
-    cells = index.cells_in_ring(record["longitude_deg"], record["latitude_deg"], 0.0, value_of(footprint["search_factor"]) * radius_m / METRES_PER_KILOMETRE, body_radius_m)
+def great_circle_km(longitudes_deg: numpy.ndarray, latitudes_deg: numpy.ndarray, longitude_deg: float, latitude_deg: float, body_radius_m: float) -> numpy.ndarray:
+    centre = unit_vectors(numpy.array([longitude_deg]), numpy.array([latitude_deg]))[0]
+    chord = numpy.linalg.norm(unit_vectors(numpy.asarray(longitudes_deg, dtype=numpy.float64), numpy.asarray(latitudes_deg, dtype=numpy.float64)) - centre, axis=1)
+    return 2.0 * body_radius_m * numpy.arcsin(numpy.clip(chord / 2.0, 0.0, 1.0)) / METRES_PER_KILOMETRE
+
+
+def best_cell_apart(index: GridIndex, score: CellReader, longitude_deg: float, latitude_deg: float, ring_km: list[float], avoid: list[tuple[float, float]], separation_km: float, body_radius_m: float, rng: numpy.random.Generator) -> tuple[float, float]:
+    cells = index.cells_in_ring(longitude_deg, latitude_deg, ring_km[0], ring_km[1], body_radius_m)
     if cells.size == 0:
-        return [record]
+        return longitude_deg, latitude_deg
     longitudes, latitudes = index.lonlat(cells)
-    centre = unit_vectors(numpy.array([record["longitude_deg"]]), numpy.array([record["latitude_deg"]]))[0]
-    distance_m = 2.0 * body_radius_m * numpy.arcsin(numpy.clip(numpy.linalg.norm(unit_vectors(numpy.asarray(longitudes), numpy.asarray(latitudes)) - centre, axis=1) / 2.0, 0.0, 1.0))
-    weights = numpy.nan_to_num(reader.values(cells), nan=0.0).clip(0.0, None) ** value_of(footprint["terrain_exponent"]) * numpy.exp(-distance_m / scale_m)
+    apart = numpy.ones(cells.size, dtype=bool)
+    for avoid_longitude, avoid_latitude in avoid:
+        apart &= great_circle_km(longitudes, latitudes, avoid_longitude, avoid_latitude, body_radius_m) >= separation_km
+    if apart.any():
+        cells = cells[apart]
+    values = numpy.nan_to_num(score.values(cells), nan=-1.0)
+    chosen = cells[int(numpy.argmax(values))] if values.max() > 0 else cells[int(rng.integers(cells.size))]
+    chosen_longitude, chosen_latitude = index.lonlat(chosen)
+    return float(chosen_longitude), float(chosen_latitude)
+
+
+class MaximumReader:
+    def __init__(self, readers: list[CellReader]) -> None:
+        self.readers = readers
+
+    def values(self, cells: numpy.ndarray | int) -> numpy.ndarray:
+        return numpy.fmax.reduce(numpy.stack([reader.values(cells) for reader in self.readers]), axis=0)
+
+
+class RoadAffinity:
+    def __init__(self, links: geopandas.GeoDataFrame, step_km: float, weight: float, scale_km: float, candidate_factor: int, body_radius_m: float) -> None:
+        longitudes, latitudes = geometry_vertices_deg(links.geometry.to_numpy(), math.degrees(step_km * METRES_PER_KILOMETRE / body_radius_m))
+        self.tree = scipy.spatial.cKDTree(unit_vectors(longitudes, latitudes))
+        self.weight = weight
+        self.scale_km = scale_km
+        self.candidate_factor = candidate_factor
+        self.body_radius_m = body_radius_m
+
+    def factor(self, longitudes_deg: numpy.ndarray, latitudes_deg: numpy.ndarray) -> numpy.ndarray:
+        chord, _ = self.tree.query(unit_vectors(numpy.asarray(longitudes_deg, dtype=numpy.float64), numpy.asarray(latitudes_deg, dtype=numpy.float64)))
+        distance_km = 2.0 * self.body_radius_m * numpy.arcsin(numpy.clip(chord / 2.0, 0.0, 1.0)) / METRES_PER_KILOMETRE
+        return 1.0 + self.weight * numpy.exp(-distance_km / self.scale_km)
+
+
+def terrain_points(index: GridIndex, reader: Any, longitude_deg: float, latitude_deg: float, ring_km: tuple[float, float], scale_km: float, terrain_exponent: float, count: int, roads: RoadAffinity | None, body_radius_m: float, rng: numpy.random.Generator) -> tuple[numpy.ndarray, numpy.ndarray]:
+    fallback = numpy.full(count, longitude_deg, dtype=numpy.float64), numpy.full(count, latitude_deg, dtype=numpy.float64)
+    cells = index.cells_in_ring(longitude_deg, latitude_deg, ring_km[0], ring_km[1], body_radius_m)
+    if cells.size == 0 or count == 0:
+        return fallback
+    longitudes, latitudes = index.lonlat(cells)
+    distance_km = great_circle_km(longitudes, latitudes, longitude_deg, latitude_deg, body_radius_m)
+    with numpy.errstate(under="ignore"):
+        weights = numpy.nan_to_num(reader.values(cells), nan=0.0).clip(0.0, None) ** terrain_exponent * numpy.exp(-distance_km / scale_km)
     if not numpy.isfinite(weights).all() or weights.sum() <= 0.0:
-        return [record]
-    chosen = rng.choice(cells.size, size=samples, p=weights / weights.sum())
-    jitter = rng.uniform(-0.5, 0.5, (samples, 2))
+        return fallback
+    chosen = rng.choice(cells.size, size=count, p=weights / weights.sum())
+    if roads is not None:
+        candidates = rng.choice(cells.size, size=count * roads.candidate_factor, p=weights / weights.sum())
+        affinity = roads.factor(numpy.asarray(longitudes, dtype=numpy.float64)[candidates], numpy.asarray(latitudes, dtype=numpy.float64)[candidates])
+        chosen = candidates[rng.choice(candidates.size, size=count, p=affinity / affinity.sum())]
+    jitter = rng.uniform(-0.5, 0.5, (count, 2))
     if index.grid.is_polar:
         rows, columns = numpy.divmod(cells[chosen], index.grid.width)
         x_values = index.grid.transform.c + (columns + 0.5 + jitter[:, 0]) * index.grid.transform.a
         y_values = index.grid.transform.f + (rows + 0.5 + jitter[:, 1]) * index.grid.transform.e
         sample_longitudes, sample_latitudes = index.to_geographic.transform(x_values, y_values)
-    else:
-        sample_longitudes = numpy.asarray(longitudes)[chosen] + jitter[:, 0] * index.cell_deg
-        sample_latitudes = numpy.asarray(latitudes)[chosen] + jitter[:, 1] * index.cell_deg
-    return [record | {"longitude_deg": float(longitude), "latitude_deg": float(latitude), "flux_lm": record["flux_lm"] / samples} for longitude, latitude in zip(sample_longitudes, sample_latitudes)]
+        return numpy.asarray(sample_longitudes, dtype=numpy.float64), numpy.asarray(sample_latitudes, dtype=numpy.float64)
+    return numpy.asarray(longitudes, dtype=numpy.float64)[chosen] + jitter[:, 0] * index.cell_deg, numpy.asarray(latitudes, dtype=numpy.float64)[chosen] + jitter[:, 1] * index.cell_deg
+
+
+def move_points(longitudes_deg: numpy.ndarray, latitudes_deg: numpy.ndarray, east_m: numpy.ndarray, north_m: numpy.ndarray, body_radius_m: float) -> tuple[numpy.ndarray, numpy.ndarray]:
+    longitude, latitude = numpy.radians(longitudes_deg), numpy.radians(latitudes_deg)
+    normal = numpy.column_stack([numpy.cos(latitude) * numpy.cos(longitude), numpy.cos(latitude) * numpy.sin(longitude), numpy.sin(latitude)])
+    east = numpy.column_stack([-numpy.sin(longitude), numpy.cos(longitude), numpy.zeros_like(longitude)])
+    north = numpy.column_stack([-numpy.sin(latitude) * numpy.cos(longitude), -numpy.sin(latitude) * numpy.sin(longitude), numpy.cos(latitude)])
+    moved = normal + (east_m[:, None] * east + north_m[:, None] * north) / body_radius_m
+    moved /= numpy.linalg.norm(moved, axis=1)[:, None]
+    return vectors_to_lonlat(moved)
+
+
+def vectors_to_lonlat(vectors: numpy.ndarray) -> tuple[numpy.ndarray, numpy.ndarray]:
+    return numpy.degrees(numpy.arctan2(vectors[:, 1], vectors[:, 0])), numpy.degrees(numpy.arcsin(numpy.clip(vectors[:, 2], -1.0, 1.0)))
+
+
+def lamp_records(record: dict[str, Any], centre_longitudes: numpy.ndarray, centre_latitudes: numpy.ndarray, count: int, sigma_m: float, flux_sigma: float, active_fraction: float, body_radius_m: float, rng: numpy.random.Generator) -> list[dict[str, Any]]:
+    quarter_of = rng.choice(centre_longitudes.size, size=count, p=rng.dirichlet(numpy.ones(centre_longitudes.size)))
+    offsets_m = rng.normal(0.0, sigma_m, (count, 2))
+    longitudes, latitudes = move_points(centre_longitudes[quarter_of], centre_latitudes[quarter_of], offsets_m[:, 0], offsets_m[:, 1], body_radius_m)
+    weights = rng.lognormal(0.0, flux_sigma, count)
+    fluxes = record["flux_lm"] * weights / weights.sum()
+    lit = (rng.random(centre_longitudes.size) < active_fraction)[quarter_of]
+    return [record | {"longitude_deg": float(longitude), "latitude_deg": float(latitude), "flux_lm": float(flux)} for longitude, latitude, flux, on in zip(longitudes, latitudes, fluxes, lit) if on]
+
+
+def scatter_lamps(record: dict[str, Any], index: GridIndex, reader: Any, radius_m: float, footprint: dict[str, Any], lamps: dict[str, Any], active_fraction: float, body_radius_m: float, rng: numpy.random.Generator) -> list[dict[str, Any]]:
+    lamp_estimate = record["flux_lm"] / value_of(lamps["lamp_flux_lm"])
+    count = int(numpy.clip(round(lamp_estimate), value_of(lamps["minimum_per_zone"]), value_of(lamps["maximum_per_zone"])))
+    quarters = int(numpy.clip(1 + rng.poisson(max(lamp_estimate / value_of(lamps["lamps_per_quarter"]) - 1.0, 0.0)), 1, count))
+    scale_km = clark_scale_m(max(radius_m, TINY_RADIUS_M), value_of(footprint["light_fraction"])) / METRES_PER_KILOMETRE
+    search_km = value_of(footprint["search_factor"]) * radius_m / METRES_PER_KILOMETRE
+    centre_longitudes, centre_latitudes = terrain_points(index, reader, record["longitude_deg"], record["latitude_deg"], (0.0, search_km), scale_km, value_of(footprint["terrain_exponent"]), quarters, None, body_radius_m, rng)
+    return lamp_records(record, centre_longitudes, centre_latitudes, count, value_of(lamps["quarter_sigma_m"]), value_of(lamps["flux_lognormal_sigma"]), active_fraction, body_radius_m, rng)
+
+
+def smooth_vectors(vectors: numpy.ndarray, window: int) -> numpy.ndarray:
+    if window < 2 or len(vectors) <= 2:
+        return vectors
+    kernel = numpy.ones(window) / window
+    padded = numpy.vstack([numpy.repeat(vectors[:1], window // 2, axis=0), vectors, numpy.repeat(vectors[-1:], window // 2, axis=0)])
+    smoothed = numpy.column_stack([numpy.convolve(padded[:, axis], kernel, mode="valid") for axis in range(3)])[: len(vectors)]
+    smoothed[0], smoothed[-1] = vectors[0], vectors[-1]
+    return smoothed / numpy.linalg.norm(smoothed, axis=1)[:, None]
+
+
+def route_on_grid(index: GridIndex, slope: CellReader, start: tuple[float, float], end: tuple[float, float], routing: dict[str, Any], margin_km: float, smoothing_vertices: int, body_radius_m: float) -> tuple[numpy.ndarray, bool]:
+    end_points = unit_vectors(numpy.array([start[0], end[0]]), numpy.array([start[1], end[1]]))
+    middle = end_points.sum(axis=0)
+    middle /= numpy.linalg.norm(middle)
+    middle_longitude, middle_latitude = (float(value[0]) for value in vectors_to_lonlat(middle[None, :]))
+    half_km = float(great_circle_km(numpy.array([end[0]]), numpy.array([end[1]]), start[0], start[1], body_radius_m)[0]) / 2.0
+    cells = index.cells_in_ring(middle_longitude, middle_latitude, 0.0, half_km + margin_km, body_radius_m)
+    if cells.size < MINIMUM_ROUTE_CELLS:
+        return end_points, False
+    rows, columns = numpy.divmod(cells, index.grid.width)
+    if columns.max() - columns.min() > index.grid.width // 2:
+        return end_points, False
+    first_row, first_column = int(rows.min()), int(columns.min())
+    local = numpy.full((int(rows.max()) - first_row + 1, int(columns.max()) - first_column + 1), -1, dtype=numpy.int64)
+    local[rows - first_row, columns - first_column] = numpy.arange(cells.size)
+    slope_deg = numpy.nan_to_num(slope.values(cells), nan=0.0)
+    cost = numpy.where(slope_deg >= value_of(routing["impassable_slope_deg"]), numpy.inf, 1.0 + value_of(routing["cost_per_slope_deg"]) * slope_deg)
+    longitudes, latitudes = index.lonlat(cells)
+    vectors = unit_vectors(numpy.asarray(longitudes, dtype=numpy.float64), numpy.asarray(latitudes, dtype=numpy.float64))
+    edge_sources, edge_targets, edge_weights = [], [], []
+    for row_offset, column_offset in ROUTE_NEIGHBOUR_OFFSETS:
+        neighbour_rows, neighbour_columns = rows - first_row + row_offset, columns - first_column + column_offset
+        inside = (neighbour_rows >= 0) & (neighbour_rows < local.shape[0]) & (neighbour_columns >= 0) & (neighbour_columns < local.shape[1])
+        here = numpy.nonzero(inside)[0]
+        there = local[neighbour_rows[inside], neighbour_columns[inside]]
+        here, there = here[there >= 0], there[there >= 0]
+        length_km = 2.0 * body_radius_m * numpy.arcsin(numpy.clip(numpy.linalg.norm(vectors[here] - vectors[there], axis=1) / 2.0, 0.0, 1.0)) / METRES_PER_KILOMETRE
+        weight = length_km * 0.5 * (cost[here] + cost[there])
+        finite = numpy.isfinite(weight)
+        edge_sources.append(here[finite])
+        edge_targets.append(there[finite])
+        edge_weights.append(weight[finite])
+    graph = scipy.sparse.coo_matrix((numpy.concatenate(edge_weights), (numpy.concatenate(edge_sources), numpy.concatenate(edge_targets))), shape=(cells.size, cells.size)).tocsr()
+    start_cell = int(numpy.argmin(numpy.linalg.norm(vectors - end_points[0], axis=1)))
+    end_cell = int(numpy.argmin(numpy.linalg.norm(vectors - end_points[1], axis=1)))
+    if start_cell == end_cell:
+        return end_points, False
+    distances, predecessors = scipy.sparse.csgraph.dijkstra(graph, directed=False, indices=start_cell, return_predecessors=True)
+    if not numpy.isfinite(distances[end_cell]):
+        return end_points, False
+    path = [end_cell]
+    while predecessors[path[-1]] >= 0:
+        path.append(int(predecessors[path[-1]]))
+    path.reverse()
+    return smooth_vectors(numpy.vstack([end_points[:1], vectors[path], end_points[1:]]), smoothing_vertices), True
+
+
+def polyline_samples(vectors: numpy.ndarray, spacing_km: float, body_radius_m: float) -> numpy.ndarray:
+    segment_km = 2.0 * body_radius_m * numpy.arcsin(numpy.clip(numpy.linalg.norm(numpy.diff(vectors, axis=0), axis=1) / 2.0, 0.0, 1.0)) / METRES_PER_KILOMETRE
+    cumulative_km = numpy.concatenate([[0.0], numpy.cumsum(segment_km)])
+    if cumulative_km[-1] < spacing_km:
+        return numpy.empty((0, 3))
+    stations_km = numpy.arange(spacing_km / 2.0, cumulative_km[-1], spacing_km)
+    points = numpy.column_stack([numpy.interp(stations_km, cumulative_km, vectors[:, axis]) for axis in range(3)])
+    return points / numpy.linalg.norm(points, axis=1)[:, None]
+
+
+def intra_road_points(index: GridIndex, slope: CellReader, start: tuple[float, float], destinations: list[tuple[float, float]], spacing_km: float, routing: dict[str, Any], margin_km: float, smoothing_vertices: int, body_radius_m: float) -> tuple[numpy.ndarray, numpy.ndarray, int]:
+    pieces, routed = [], 0
+    for destination in destinations:
+        vectors, followed_terrain = route_on_grid(index, slope, start, destination, routing, margin_km, smoothing_vertices, body_radius_m)
+        samples = polyline_samples(vectors, spacing_km, body_radius_m)
+        if len(samples):
+            pieces.append(samples)
+            routed += int(followed_terrain)
+    if not pieces:
+        return numpy.empty(0), numpy.empty(0), 0
+    longitudes, latitudes = vectors_to_lonlat(numpy.vstack(pieces))
+    return longitudes, latitudes, routed
 
 
 def field_glow(record: dict[str, Any], index: GridIndex, reader: CellReader, radius_km: float, threshold: float, scale_km: float, stride: int, body_radius_m: float, rng: numpy.random.Generator) -> list[dict[str, Any]]:
@@ -294,46 +464,161 @@ def collect_light_sources(context: StageContext, grids: dict[str, GridSpec], bod
     shares = {name: value_of(entry) for name, entry in emission["settlement_light_share"].items()}
     cct = {name: value_of(entry) for name, entry in emission["cct_k"].items()}
     footprint = emission["footprint"]
-    samples = {name: value_of(entry) for name, entry in footprint["samples"].items()}
+    lamps = emission["lamps"]
+    zones = emission["settlement_zones"]
+    outposts = emission["outposts"]
+    satellites = emission["satellites"]
+    pits = emission["pits"]
+    stations = emission["stations"]
+    intra_roads = emission["intra_roads"]
+    routing = context.config["scenario"]["routing"]
+    active_fraction = value_of(emission["operations"]["active_fraction"])
+    active_kinds = set(value_of(emission["operations"]["kinds"]))
+    activity = {kind: (active_fraction if kind in active_kinds else 1.0) for kind in ("settlement", "satellite", "industry", "power", "spaceport", "plant", "pit")}
+    separation_km = value_of(zones["separation_km"])
+    road_spacing_km = value_of(intra_roads["sample_spacing_km"])
+    road_density_lm_per_km = value_of(lamps["lamp_flux_lm"]) / (value_of(intra_roads["lamp_spacing_m"]) / METRES_PER_KILOMETRE)
+    beacon_flux_lm = value_of(emission["tower_flux_lm"])
+    rover_radius_km = value_of(context.config["scenario"]["sites"]["rover_radius_km"])
+    terrain_exponent = value_of(footprint["terrain_exponent"])
+    flux_sigma = value_of(lamps["flux_lognormal_sigma"])
     maximum_power_kw = value_of(context.config["scenario"]["growth"]["maximum_power_kw"])
+    roads = RoadAffinity(links, value_of(outposts["road_vertex_step_km"]), value_of(outposts["road_weight"]), value_of(outposts["road_scale_km"]), value_of(outposts["road_candidate_factor"]), body_radius_m) if len(links) else None
+    functions = outposts["functions"]
+    function_names = [name for name in functions if name != "note"]
+    function_probabilities = numpy.array([value_of(functions[name]["share"]) for name in function_names], dtype=numpy.float64)
+    function_probabilities /= function_probabilities.sum()
+    slope_cache: dict[str, CellReader] = {}
+
+    def slope_reader(grid: GridSpec) -> CellReader:
+        if grid.name not in slope_cache:
+            slope_cache[grid.name] = CellReader(context.work_directory / DERIVED_DIRECTORY_NAME / f"{grid.name}__slope_mean_deg.tif", grid)
+        return slope_cache[grid.name]
+
+    def layers_reader(grid: GridSpec, layer_names: list[str]) -> MaximumReader:
+        return MaximumReader([suitability(grid, name) for name in layer_names])
+    zone_distances_km: dict[str, list[float]] = {"industry": [], "power": [], "mast": []}
+    counts = {"outposts": 0, "intra_road_samples": 0, "routed_roads": 0, "beacons": 0, "satellites": 0, "satellite_towns": 0, "pits": 0, "stations": 0}
+    function_counts = {name: 0 for name in function_names}
+    planned_active_lm = 0.0
     sources: list[dict[str, Any]] = []
     for _, town in settlements.iterrows():
         grid = grid_for_latitude(grids, town["latitude_deg"], equirectangular_limit_deg)
+        index = indexes[grid.name]
         habitat = suitability(grid, "habitat")
-        present = {"core": shares["core"], "industry": shares["industry"], "spaceport": shares["spaceport"] if bool(town["has_spaceport"]) else 0.0}
-        norm = sum(present.values())
+        flat = suitability(grid, "spaceport")
+        has_port = bool(town["has_spaceport"])
+        population = float(town["population"])
+        core_longitude, core_latitude = best_cell(index, habitat, town["longitude_deg"], town["latitude_deg"], [0.0, value_of(emission["habitat_search_radius_km"])], body_radius_m, rng)
+        core_score = float(numpy.nan_to_num(habitat.values(index.nearest(core_longitude, core_latitude))[0], nan=0.0))
+        core_point = (core_longitude, core_latitude)
+        industry_point = best_cell_apart(index, habitat, core_longitude, core_latitude, value_of(emission["industry_offset_km"]), [core_point], separation_km, body_radius_m, rng)
+        power_point = best_cell_apart(index, flat, core_longitude, core_latitude, value_of(zones["power_offset_km"]), [core_point, industry_point], separation_km, body_radius_m, rng)
+        mast_point = best_cell(index, suitability(grid, "comms_relay"), core_longitude, core_latitude, value_of(zones["mast_offset_km"]), body_radius_m, rng)
+        port_point = best_cell(index, flat, core_longitude, core_latitude, value_of(emission["spaceport_offset_km"]), body_radius_m, rng) if has_port else None
+        satellite_count = min(int(value_of(satellites["maximum_count"])), int(rng.poisson(population * value_of(satellites["population_share"]) / value_of(satellites["mean_population"])))) if population >= value_of(satellites["minimum_population"]) else 0
+        satellite_longitudes, satellite_latitudes = terrain_points(index, habitat, core_longitude, core_latitude, tuple(value_of(satellites["ring_km"])), value_of(satellites["distance_scale_km"]), terrain_exponent, satellite_count, roads, body_radius_m, rng)
+        satellite_fraction = value_of(satellites["population_share"]) if satellite_count else 0.0
+        outpost_count = int(rng.poisson(population / value_of(outposts["persons_per_outpost"])))
+        assigned = rng.choice(len(function_names), size=outpost_count, p=function_probabilities)
+        outpost_places = []
+        for function_index, name in enumerate(function_names):
+            function_count = int((assigned == function_index).sum())
+            if not function_count:
+                continue
+            function = functions[name]
+            reader = layers_reader(grid, value_of(function["layers"]))
+            longitudes, latitudes = terrain_points(index, reader, core_longitude, core_latitude, (value_of(function["inner_radius_km"]), rover_radius_km), value_of(outposts["distance_scale_km"]), terrain_exponent, function_count, roads, body_radius_m, rng)
+            outpost_places += [(name, float(longitude), float(latitude)) for longitude, latitude in zip(longitudes, latitudes)]
+            function_counts[name] += function_count
+        destinations = [industry_point, power_point, mast_point] + ([port_point] if port_point else []) + list(zip(satellite_longitudes.tolist(), satellite_latitudes.tolist()))
+        road_longitudes, road_latitudes, routed = intra_road_points(index, slope_reader(grid), core_point, destinations, road_spacing_km, routing, value_of(intra_roads["route_margin_km"]), value_of(intra_roads["smoothing_vertices"]), body_radius_m)
+        present = {"core": shares["core"], "industry": shares["industry"], "power": shares["power"], "outposts": shares["outposts"] if outpost_count else 0.0, "intra_roads": shares["intra_roads"] if road_longitudes.size else 0.0, "spaceport": shares["spaceport"] if has_port else 0.0}
         total_lm = town["power_kw"] * efficacy
-        core_longitude, core_latitude = best_cell(indexes[grid.name], habitat, town["longitude_deg"], town["latitude_deg"], [0.0, value_of(emission["habitat_search_radius_km"])], body_radius_m, rng)
-        core_score = float(numpy.nan_to_num(habitat.values(indexes[grid.name].nearest(core_longitude, core_latitude))[0], nan=0.0))
-        common = {"node_id": int(town["settlement_id"]), "population": float(town["population"])}
-        core = common | {"kind": "settlement", "longitude_deg": core_longitude, "latitude_deg": core_latitude, "flux_lm": total_lm * present["core"] / norm, "cct_k": cct["settlement"], "settlement_power_kw": float(town["settlement_power_kw"]) * present["core"] / norm, "habitat_suitability": core_score}
-        sources.extend(spread_over_terrain(core, indexes[grid.name], habitat, footprint_radius_m(core["settlement_power_kw"], footprint, maximum_power_kw), footprint, samples["settlement"], body_radius_m, rng))
-        industry_longitude, industry_latitude = best_cell(indexes[grid.name], habitat, core_longitude, core_latitude, value_of(emission["industry_offset_km"]), body_radius_m, rng)
-        industry = common | {"kind": "industry", "longitude_deg": industry_longitude, "latitude_deg": industry_latitude, "flux_lm": total_lm * present["industry"] / norm, "cct_k": cct["industry"], "settlement_power_kw": float(town["settlement_power_kw"]) * present["industry"] / norm}
-        sources.extend(spread_over_terrain(industry, indexes[grid.name], suitability(grid, "spaceport"), footprint_radius_m(industry["settlement_power_kw"], footprint, maximum_power_kw), footprint, samples["industry"], body_radius_m, rng))
-        if present["spaceport"] > 0.0:
-            port_longitude, port_latitude = best_cell(indexes[grid.name], suitability(grid, "spaceport"), core_longitude, core_latitude, value_of(emission["spaceport_offset_km"]), body_radius_m, rng)
-            sources.append(common | {"kind": "spaceport", "longitude_deg": port_longitude, "latitude_deg": port_latitude, "flux_lm": total_lm * present["spaceport"] / norm, "cct_k": cct["spaceport"], "settlement_power_kw": float(town["settlement_power_kw"]) * present["spaceport"] / norm})
+        road_lm = min(total_lm * present["intra_roads"] / sum(present.values()), road_longitudes.size * road_spacing_km * road_density_lm_per_km)
+        present["intra_roads"] = 0.0
+        norm = sum(present.values()) * total_lm / (total_lm - road_lm)
+        town_power_kw = float(town["settlement_power_kw"])
+        common = {"node_id": int(town["settlement_id"]), "population": population}
+        zone_specs = [("settlement", "core", core_point, habitat, cct["settlement"], 1.0 - satellite_fraction), ("industry", "industry", industry_point, flat, cct["industry"], 1.0), ("power", "power", power_point, flat, cct["power"], 1.0)]
+        if port_point:
+            zone_specs.append(("spaceport", "spaceport", port_point, flat, cct["spaceport"], 1.0))
+        if satellite_count:
+            satellite_shares = rng.lognormal(0.0, flux_sigma, satellite_count)
+            satellite_shares *= satellite_fraction / satellite_shares.sum()
+            zone_specs += [("satellite", "core", (float(longitude), float(latitude)), habitat, cct["satellite"], float(share)) for longitude, latitude, share in zip(satellite_longitudes, satellite_latitudes, satellite_shares)]
+        for kind, share_name, (zone_longitude, zone_latitude), reader, zone_cct, part in zone_specs:
+            zone = common | {"kind": kind, "longitude_deg": zone_longitude, "latitude_deg": zone_latitude, "flux_lm": total_lm * present[share_name] / norm * part, "cct_k": zone_cct, "settlement_power_kw": town_power_kw * present[share_name] / norm * part}
+            if kind == "settlement":
+                zone["habitat_suitability"] = core_score
+            if kind in active_kinds:
+                planned_active_lm += zone["flux_lm"]
+            sources.extend(scatter_lamps(zone, index, reader, footprint_radius_m(zone["settlement_power_kw"], footprint, maximum_power_kw), footprint, lamps, activity[kind], body_radius_m, rng))
+        if outpost_count:
+            outpost_shares = rng.lognormal(0.0, flux_sigma, outpost_count)
+            outpost_shares /= outpost_shares.sum()
+            for (name, outpost_longitude, outpost_latitude), outpost_share in zip(outpost_places, outpost_shares):
+                function = functions[name]
+                low, high = value_of(function["lamps"])
+                outpost = common | {"kind": "outpost", "function": name, "longitude_deg": outpost_longitude, "latitude_deg": outpost_latitude, "flux_lm": total_lm * present["outposts"] / norm * float(outpost_share), "cct_k": value_of(function["cct_k"])}
+                sources.extend(lamp_records(outpost, numpy.array([outpost_longitude]), numpy.array([outpost_latitude]), int(rng.integers(low, high + 1)), value_of(outposts["sigma_m"]), flux_sigma, 1.0, body_radius_m, rng))
+        road_flux_lm = road_lm / max(road_longitudes.size, 1)
+        sources.extend(common | {"kind": "intra_road", "longitude_deg": float(longitude), "latitude_deg": float(latitude), "flux_lm": road_flux_lm, "cct_k": cct["intra_road"]} for longitude, latitude in zip(road_longitudes, road_latitudes))
+        beacon_points = [mast_point, power_point] + ([port_point] if port_point else [])
+        sources.extend(common | {"kind": "beacon", "longitude_deg": longitude, "latitude_deg": latitude, "flux_lm": beacon_flux_lm, "cct_k": math.nan} for longitude, latitude in beacon_points)
+        for name, (zone_longitude, zone_latitude) in (("industry", industry_point), ("power", power_point), ("mast", mast_point)):
+            zone_distances_km[name].append(float(great_circle_km(numpy.array([zone_longitude]), numpy.array([zone_latitude]), core_longitude, core_latitude, body_radius_m)[0]))
+        counts["outposts"] += outpost_count
+        counts["intra_road_samples"] += road_longitudes.size
+        counts["routed_roads"] += routed
+        counts["beacons"] += len(beacon_points)
+        counts["satellites"] += satellite_count
+        counts["satellite_towns"] += int(satellite_count > 0)
     harvester_power_kw = value_of(emission["harvester_power_kw"])
     helium3_plant_share = value_of(emission["helium3_plant_power_share"])
+    pit_types = set(value_of(pits["types"]))
+    regolith_kg_per_kwh = 1.0 / (value_of(pits["oxygen_specific_energy_kwh_per_kg"]) * value_of(pits["oxygen_yield_fraction"]))
+    excavation_kw_per_kg_per_h = value_of(pits["excavation_power_w_per_kg_per_h"]) / WATTS_PER_KILOWATT
+    excavation_share = regolith_kg_per_kwh * excavation_kw_per_kg_per_h
     harvester_total = 0
+    pit_flux_lm = 0.0
     for _, facility in facilities.iterrows():
         grid = grid_for_latitude(grids, facility["latitude_deg"], equirectangular_limit_deg)
+        index = indexes[grid.name]
+        resource = suitability(grid, PLANT_SUITABILITY_BY_TYPE[facility["node_type"]])
         field_cells = numpy.zeros(0, dtype=numpy.int64)
         if facility["node_type"] == "helium3_field":
-            field_cells = indexes[grid.name].cells_in_ring(facility["longitude_deg"], facility["latitude_deg"], 0.0, value_of(emission["helium3_field_radius_km"]), body_radius_m)
+            field_cells = index.cells_in_ring(facility["longitude_deg"], facility["latitude_deg"], 0.0, value_of(emission["helium3_field_radius_km"]), body_radius_m)
             field_cells = field_cells[numpy.nan_to_num(suitability(grid, "helium3_field").values(field_cells), nan=0.0) >= value_of(emission["harvester_suitability_threshold"])]
         harvester_count = int(facility["power_kw"] * (1.0 - helium3_plant_share) // harvester_power_kw) if field_cells.size else 0
         plant_kw = float(facility["power_kw"]) - harvester_count * harvester_power_kw
-        plant_longitude, plant_latitude = best_cell(indexes[grid.name], suitability(grid, PLANT_SUITABILITY_BY_TYPE[facility["node_type"]]), facility["longitude_deg"], facility["latitude_deg"], [0.0, value_of(emission["habitat_search_radius_km"])], body_radius_m, rng)
+        excavation_kw = plant_kw * excavation_share if facility["node_type"] in pit_types else 0.0
+        plant_kw -= excavation_kw
+        plant_longitude, plant_latitude = best_cell(index, resource, facility["longitude_deg"], facility["latitude_deg"], [0.0, value_of(emission["habitat_search_radius_km"])], body_radius_m, rng)
         plant = {"kind": "plant", "node_id": int(facility["node_index"]), "population": 0.0, "longitude_deg": plant_longitude, "latitude_deg": plant_latitude, "flux_lm": plant_kw * industrial_efficacy, "cct_k": cct["plant"], "settlement_power_kw": plant_kw}
-        sources.extend(spread_over_terrain(plant, indexes[grid.name], suitability(grid, PLANT_SUITABILITY_BY_TYPE[facility["node_type"]]), footprint_radius_m(plant["settlement_power_kw"], footprint, maximum_power_kw), footprint, samples["plant"], body_radius_m, rng))
+        planned_active_lm += plant["flux_lm"] if "plant" in active_kinds else 0.0
+        sources.extend(scatter_lamps(plant, index, resource, footprint_radius_m(plant["settlement_power_kw"], footprint, maximum_power_kw), footprint, lamps, activity["plant"], body_radius_m, rng))
+        if excavation_kw > 0.0:
+            regolith_t_per_h = (plant_kw + excavation_kw) * regolith_kg_per_kwh / KILOGRAMS_PER_TONNE
+            pit_count = 1 + int(rng.poisson(regolith_t_per_h / value_of(pits["front_capacity_t_per_h"])))
+            pit_longitudes, pit_latitudes = terrain_points(index, resource, plant_longitude, plant_latitude, (value_of(pits["inner_radius_km"]), rover_radius_km), value_of(emission["harvester_distance_scale_km"]), terrain_exponent, pit_count, None, body_radius_m, rng)
+            pit_shares = rng.lognormal(0.0, flux_sigma, pit_count)
+            pit_shares /= pit_shares.sum()
+            for pit_longitude, pit_latitude, pit_share in zip(pit_longitudes, pit_latitudes, pit_shares):
+                pit = {"kind": "pit", "node_id": int(facility["node_index"]), "population": 0.0, "longitude_deg": float(pit_longitude), "latitude_deg": float(pit_latitude), "flux_lm": excavation_kw * industrial_efficacy * float(pit_share), "cct_k": cct["pit"]}
+                planned_active_lm += pit["flux_lm"] if "pit" in active_kinds else 0.0
+                lamp_count = int(numpy.clip(round(pit["flux_lm"] / value_of(lamps["lamp_flux_lm"])), value_of(lamps["minimum_per_zone"]), value_of(pits["maximum_lamps"])))
+                sources.extend(lamp_records(pit, numpy.array([pit_longitude]), numpy.array([pit_latitude]), lamp_count, value_of(pits["sigma_m"]), flux_sigma, activity["pit"], body_radius_m, rng))
+            counts["pits"] += pit_count
+            pit_flux_lm += excavation_kw * industrial_efficacy
         if harvester_count:
             harvester_total += harvester_count
             field = {"kind": "harvester", "node_id": int(facility["node_index"]), "population": 0.0, "longitude_deg": plant_longitude, "latitude_deg": plant_latitude, "flux_lm": harvester_count * harvester_power_kw * industrial_efficacy, "cct_k": cct["harvester"]}
-            sources.extend(field_glow(field, indexes[grid.name], suitability(grid, "helium3_field"), value_of(emission["helium3_field_radius_km"]), value_of(emission["harvester_suitability_threshold"]), value_of(emission["harvester_distance_scale_km"]), value_of(emission["harvester_glow_stride_cells"]), body_radius_m, rng))
+            sources.extend(field_glow(field, index, suitability(grid, "helium3_field"), value_of(emission["helium3_field_radius_km"]), value_of(emission["harvester_suitability_threshold"]), value_of(emission["harvester_distance_scale_km"]), value_of(emission["harvester_glow_stride_cells"]), body_radius_m, rng))
     spacing_km = 2.0 * math.sqrt(2.0 * body_radius_m * value_of(emission["tower_height_m"])) / METRES_PER_KILOMETRE
     depot_tiers = set(value_of(emission["depot_tiers"]))
+    station_tiers = set(value_of(stations["tiers"]))
+    station_low, station_high = value_of(stations["lamps_per_station"])
     for _, link in links.iterrows():
         multiplier = value_of(emission["tier_tower_multiplier"][link["tier"]])
         for longitude_deg, latitude_deg in tower_positions(link.geometry, spacing_km, body_radius_m):
@@ -341,10 +626,19 @@ def collect_light_sources(context: StageContext, grids: dict[str, GridSpec], bod
         if link["tier"] in depot_tiers:
             for longitude_deg, latitude_deg in tower_positions(link.geometry, value_of(emission["depot_spacing_km"]), body_radius_m)[1:]:
                 sources.append({"kind": "depot", "node_id": int(link["link_id"]), "population": 0.0, "longitude_deg": longitude_deg, "latitude_deg": latitude_deg, "flux_lm": value_of(emission["depot_flux_lm"]), "cct_k": cct["road"]})
+        if link["tier"] in station_tiers:
+            for longitude_deg, latitude_deg in tower_positions(link.geometry, value_of(stations["spacing_km"]), body_radius_m)[1:]:
+                lamp_count = int(rng.integers(station_low, station_high + 1))
+                station = {"kind": "station", "node_id": int(link["link_id"]), "population": 0.0, "longitude_deg": longitude_deg, "latitude_deg": latitude_deg, "flux_lm": lamp_count * value_of(lamps["lamp_flux_lm"]), "cct_k": cct["station"]}
+                sources.extend(lamp_records(station, numpy.array([longitude_deg]), numpy.array([latitude_deg]), lamp_count, value_of(stations["sigma_m"]), flux_sigma, 1.0, body_radius_m, rng))
+                counts["stations"] += 1
     moving, traffic_stats = traffic_sources(links, float(settlements["settlement_power_kw"].sum()), float(settlements["population"].sum()), emission["traffic"], cct["traffic"], body_radius_m)
     sources.extend(moving)
     traffic_stats["tower_density_lm_per_km"] = value_of(emission["tower_flux_lm"]) / spacing_km
+    traffic_stats["zones"] = {name: [float(numpy.min(values)), float(numpy.median(values)), float(numpy.max(values))] for name, values in zone_distances_km.items()}
+    traffic_stats["zone_counts"] = counts | {"separation_km": separation_km, "outpost_functions": function_counts, "pit_flux_lm": pit_flux_lm, "excavation_share": excavation_share, "planned_active_lm": planned_active_lm, "active_fraction": active_fraction, "active_kinds": sorted(active_kinds)}
     print(f"  light sources: {len(sources)}; tower spacing {spacing_km:.2f} km; industrial lighting {industrial_efficacy / efficacy:.2f} x domestic per kW; helium-3 harvesters {harvester_total}", flush=True)
+    print(f"  settlement zones: outposts {counts['outposts']}, satellites {counts['satellites']} around {counts['satellite_towns']} towns, pits {counts['pits']}, road stations {counts['stations']}, intra-road samples {counts['intra_road_samples']} ({counts['routed_roads']} routes over terrain), beacons {counts['beacons']}", flush=True)
     print(f"  traffic: {traffic_stats['vehicles']:.0f} vehicles in motion, {traffic_stats['flux_lm'] / 1e6:.1f} Mlm; {traffic_stats['vehicle_km_per_person_year']:.0f} km per person per year (US check {traffic_stats['check_vehicle_km_per_person_year']:.0f})", flush=True)
     return sources, traffic_stats
 
@@ -469,24 +763,38 @@ def run(context: StageContext) -> None:
         output_path.unlink()
     sources.to_file(output_path, layer="light_sources", engine="pyogrio")
     earthshine_cd_m2 = value_of(emission["earthshine_luminance_reference_cd_m2"])
-    report = ["# 06_emission", "", f"Источников света: {len(sources)}", "", "| тип | число | поток, Mlm |", "|---|---|---|"]
+    report = ["# 06_emission", "", f"Light sources: {len(sources)}", "", "| kind | count | flux, Mlm |", "|---|---|---|"]
     for kind, group in sources.groupby("kind"):
         report.append(f"| {kind} | {len(group)} | {group['flux_lm'].sum() / 1e6:.2f} |")
-    report += ["", "## Транспорт (D-052)", "",
-               f"Доля энергии на транспорт {traffic_stats['transport_share']:.3f}; расход {traffic_stats['energy_kwh_per_km']:.2f} kWh/km; машин в движении {traffic_stats['vehicles']:.0f}; поток фар {traffic_stats['flux_lm'] / 1e6:.1f} Mlm",
-               f"Пробег на жителя {traffic_stats['vehicle_km_per_person_year']:.0f} km/год; для сверки США 2023: {traffic_stats['check_vehicle_km_per_person_year']:.0f} km/год",
-               f"Линейная плотность света фар по связям: медиана {traffic_stats['line_density_median_lm_per_km']:.0f}, p90 {traffic_stats['line_density_p90_lm_per_km']:.0f}, максимум {traffic_stats['line_density_max_lm_per_km']:.0f} lm/km; мачты дороги {traffic_stats['tower_density_lm_per_km']:.0f} lm/km",
-               f"Фары - сплошная линия: точки через {traffic_stats['sample_spacing_km']:g} km ({traffic_stats['samples']} точек); местное движение у концов связи: доля {traffic_stats['local_share']:g}, убывание exp(-d / {traffic_stats['local_scale_km']:g} km), вес конца - масса узла; пробег связи не меняется (D-061)"]
+    report += ["", "## Traffic (D-052)", "",
+               f"Transport energy share {traffic_stats['transport_share']:.3f}; consumption {traffic_stats['energy_kwh_per_km']:.2f} kWh/km; vehicles in motion {traffic_stats['vehicles']:.0f}; headlight flux {traffic_stats['flux_lm'] / 1e6:.1f} Mlm",
+               f"Distance per person {traffic_stats['vehicle_km_per_person_year']:.0f} km/year; US 2023 check: {traffic_stats['check_vehicle_km_per_person_year']:.0f} km/year",
+               f"Headlight line density over links: median {traffic_stats['line_density_median_lm_per_km']:.0f}, p90 {traffic_stats['line_density_p90_lm_per_km']:.0f}, maximum {traffic_stats['line_density_max_lm_per_km']:.0f} lm/km; road masts {traffic_stats['tower_density_lm_per_km']:.0f} lm/km",
+               f"Headlights as a continuous line: samples every {traffic_stats['sample_spacing_km']:g} km ({traffic_stats['samples']} samples); local traffic at link ends: share {traffic_stats['local_share']:g}, decay exp(-d / {traffic_stats['local_scale_km']:g} km), end weight - node mass; link mileage unchanged (D-061)"]
+    zone_counts = traffic_stats["zone_counts"]
+    town_sources = sources[sources["kind"].isin(["settlement", "satellite", "industry", "power", "spaceport", "outpost", "intra_road"])]
+    lamps_per_town = town_sources.groupby("node_id").size()
+    report += ["", "## Settlement as a group of zones (D-066)", "",
+               "| zone | min, km | median, km | max, km |", "|---|---|---|---|"]
+    report += [f"| {name} | {values[0]:.2f} | {values[1]:.2f} | {values[2]:.2f} |" for name, values in traffic_stats["zones"].items()]
+    report += ["", f"Distances from the residential core centre; industry and power block at least {zone_counts['separation_km']:g} km from the core and from each other (where the ring has such cells).",
+               f"Outposts: {zone_counts['outposts']}; lit intra-settlement road samples: {zone_counts['intra_road_samples']}; beacons: {zone_counts['beacons']}.",
+               f"Sources per settlement (core, industry, power, spaceport, outposts, intra roads): median {lamps_per_town.median():.0f}, maximum {lamps_per_town.max():.0f}.",
+               "", "## Wider scatter (D-068)", "",
+               f"Satellite hamlets: {zone_counts['satellites']} around {zone_counts['satellite_towns']} towns; outposts by function: " + ", ".join(f"{name} {count}" for name, count in zone_counts['outpost_functions'].items()) + ".",
+               f"Excavation pits at plants: {zone_counts['pits']}, {zone_counts['pit_flux_lm'] / 1e6:.1f} Mlm (excavation share of plant power {zone_counts['excavation_share']:.4f}); road stations: {zone_counts['stations']}.",
+               f"Intra-settlement roads routed over terrain: {zone_counts['routed_roads']} routes; {zone_counts['intra_road_samples']} lit samples.",
+               f"Operating at the moment of the frame (kinds {', '.join(zone_counts['active_kinds'])}, probability {zone_counts['active_fraction']:g} per quarter): {sources.loc[sources['kind'].isin(zone_counts['active_kinds']), 'flux_lm'].sum() / max(zone_counts['planned_active_lm'], 1.0):.1%} of their planned flux."]
     habitats = sources[(sources["kind"] == "settlement") & sources["habitat_suitability"].notna()].drop_duplicates("node_id")
     violations = habitats[habitats["habitat_suitability"] <= 0.0]
-    report += ["", "## Проверка жёстких ограничений (жильё)", "", f"Посёлков: {len(habitats)}; на запрещённых клетках (пригодность жилья = 0): {len(violations)}"]
+    report += ["", "## Hard constraint check (habitat)", "", f"Settlements: {len(habitats)}; on forbidden cells (habitat suitability = 0): {len(violations)}"]
     if len(violations):
         report += ["", violations[["node_id", "longitude_deg", "latitude_deg"]].round(3).to_string(index=False)]
     print(f"  hard-constraint check: {len(violations)} of {len(habitats)} habitats violate masks", flush=True)
-    report += ["", f"Суммарный поток: {sources['flux_lm'].sum() / 1e6:.1f} Mlm", "", "| сетка | освещённых ячеек | макс. яркость, cd/m2 | p99 освещённых, cd/m2 | макс./пепельный свет |", "|---|---|---|---|---|"]
+    report += ["", f"Total flux: {sources['flux_lm'].sum() / 1e6:.1f} Mlm", "", "| grid | lit cells | max luminance, cd/m2 | p99 of lit, cd/m2 | max / earthshine |", "|---|---|---|---|---|"]
     for grid in grids.values():
         stats = luminance_products(context, grid, sources, emission, body_radius_m, earthshine_cd_m2)
         report.append(f"| {grid.name} | {stats['lit_cells']} | {stats['maximum_cd_m2']:.3g} | {stats['p99_cd_m2']:.3g} | {stats['maximum_cd_m2'] / earthshine_cd_m2:.2g} |")
         print(f"  {grid.name}: lit cells {stats['lit_cells']}, max {stats['maximum_cd_m2']:.3g} cd/m2, p99 {stats['p99_cd_m2']:.3g}", flush=True)
-    report += ["", f"Яркость пепельного света для сравнения: {earthshine_cd_m2} cd/m2 (оценка 06_emission; расчёт 07_render даёт 0.21).", f"Значения - средние по ячейке рабочей сетки ({grids['equirectangular'].cell_size_m / METRES_PER_KILOMETRE:.2f} km на экваторе); в кадре 8192 px пиксель ~424 m, огни растеризуются субпиксельно."]
+    report += ["", f"Earthshine luminance for comparison: {earthshine_cd_m2} cd/m2 (06_emission estimate; 07_render computes 0.21).", f"Values are working-grid cell means ({grids['equirectangular'].cell_size_m / METRES_PER_KILOMETRE:.2f} km at the equator); in the 8192 px frame a pixel is ~424 m, lights are rasterised at sub-pixel positions."]
     (context.qa_directory / REPORT_FILE_NAME).write_text("\n".join(report) + "\n", encoding="utf-8")

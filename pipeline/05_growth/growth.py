@@ -240,8 +240,8 @@ def run(context: StageContext) -> None:
     figure.savefig(context.qa_directory / PREVIEW_FILE_NAME, dpi=FIGURE_DPI)
     pyplot.close(figure)
     total_power_kw = float(nodes_frame["power_kw"].sum())
-    coverage_lines = ["| шаг | узлов | покрытие ресурсных клеток видимой стороны |", "|---|---|---|"] + [f"| {step} | {count} | {value:.1%} |" for step, count, value in coverage_history]
-    report = ["# 05_growth", "", f"Шагов роста: {len(coverage_history)}; промышленных объектов: {len(nodes_frame)}; рёбер дерева роста: {len(edges_frame)}; длина: {edges_frame['length_km'].sum():.0f} km",
-              f"Суммарная логистическая мощность (до нормировки в 05_settlements): {total_power_kw / 1000:.0f} MW", "", "## Насыщение", "", *coverage_lines, "", "## Узлы", "", nodes_frame.drop(columns="geometry").round(3).to_string(index=False)]
+    coverage_lines = ["| step | nodes | near-side resource cell coverage |", "|---|---|---|"] + [f"| {step} | {count} | {value:.1%} |" for step, count, value in coverage_history]
+    report = ["# 05_growth", "", f"Growth steps: {len(coverage_history)}; industrial facilities: {len(nodes_frame)}; growth tree edges: {len(edges_frame)}; length: {edges_frame['length_km'].sum():.0f} km",
+              f"Total logistic power (before normalisation in 05_settlements): {total_power_kw / 1000:.0f} MW", "", "## Saturation", "", *coverage_lines, "", "## Nodes", "", nodes_frame.drop(columns="geometry").round(3).to_string(index=False)]
     print(f"  total power {total_power_kw / 1000:.0f} MW (normalised in 05_settlements)", flush=True)
     (context.qa_directory / REPORT_FILE_NAME).write_text("\n".join(report) + "\n", encoding="utf-8")

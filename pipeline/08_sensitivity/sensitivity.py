@@ -214,17 +214,17 @@ def run(context: StageContext) -> None:
     figure.savefig(context.qa_directory / MAP_FILE_NAME, dpi=FIGURE_DPI)
     pyplot.close(figure)
     by_type = baseline.groupby("node_type").agg(nodes=("robustness", "count"), exact=("robustness", "mean"), regional=("regional_robustness", "mean"))
-    by_type.columns = ["узлов", "устойчивость места (60 km, тот же тип)", "устойчивость района (150 km)"]
+    by_type.columns = ["nodes", "site robustness (60 km, same type)", "regional robustness (150 km)"]
     node_counts = [len(frame) for frame in perturbed_runs]
     report = [
         "# 08_sensitivity", "",
-        f"Возмущённых прогонов: {len(perturbed_runs)}; узлов в прогонах: от {min(node_counts)} до {max(node_counts)} (медиана {int(numpy.median(node_counts))})",
-        f"Устойчивых базовых узлов (>= {robust_threshold:.0%}): {int((baseline['robustness'] >= robust_threshold).sum())} из {len(baseline)}; средняя устойчивость {baseline['robustness'].mean():.2f}",
-        f"Контроль аппроксимации (невозмущённый прогон на сетке маршрутизации воспроизводит базовые узлы): {approximation_match:.0%}",
-        f"Устойчивость к параметрам (относительно невозмущённого быстрого прогона, тот же тип ближе {value_of(settings['match_radius_km']):.0f} km): средняя {reference_robustness.mean():.2f}, устойчивых {float((reference_robustness >= robust_threshold).mean()):.0%}",
-        f"Устойчивость районов (любой узел ближе {value_of(settings['regional_match_radius_km']):.0f} km от базового): средняя {baseline['regional_robustness'].mean():.2f}, устойчивых {float((baseline['regional_robustness'] >= robust_threshold).mean()):.0%}", "",
+        f"Perturbed runs: {len(perturbed_runs)}; nodes per run: from {min(node_counts)} to {max(node_counts)} (median {int(numpy.median(node_counts))})",
+        f"Robust baseline nodes (>= {robust_threshold:.0%}): {int((baseline['robustness'] >= robust_threshold).sum())} of {len(baseline)}; mean robustness {baseline['robustness'].mean():.2f}",
+        f"Approximation check (unperturbed run on the routing grid reproduces baseline nodes): {approximation_match:.0%}",
+        f"Robustness to parameters (relative to the unperturbed fast run, same type closer than {value_of(settings['match_radius_km']):.0f} km): mean {reference_robustness.mean():.2f}, robust {float((reference_robustness >= robust_threshold).mean()):.0%}",
+        f"Regional robustness (any node closer than {value_of(settings['regional_match_radius_km']):.0f} km to a baseline node): mean {baseline['regional_robustness'].mean():.2f}, robust {float((baseline['regional_robustness'] >= robust_threshold).mean()):.0%}", "",
         by_type.round(2).to_string(), "",
-        "Первые узлы базовой сети:", baseline.head(3)[["node_type", "longitude_deg", "latitude_deg", "robustness", "regional_robustness"]].round(3).to_string(index=False),
+        "Initial nodes of the baseline network:", baseline.head(3)[["node_type", "longitude_deg", "latitude_deg", "robustness", "regional_robustness"]].round(3).to_string(index=False),
     ]
     (context.qa_directory / REPORT_FILE_NAME).write_text("\n".join(report) + "\n", encoding="utf-8")
     print("\n".join(report), flush=True)

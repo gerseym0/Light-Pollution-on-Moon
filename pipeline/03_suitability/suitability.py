@@ -77,7 +77,7 @@ def layer_inputs(specification: dict[str, Any]) -> list[str]:
 def run(context: StageContext) -> None:
     grids = build_grids(context.config["grids"], context.grid_profile)
     output_directory = context.work_directory / OUTPUT_DIRECTORY_NAME
-    stats_lines = ["| тип | сетка | доля пригодных > 0.5 | медиана | p99 |", "|---|---|---|---|---|"]
+    stats_lines = ["| type | grid | fraction suitable > 0.5 | median | p99 |", "|---|---|---|---|---|"]
     for type_name, specification in context.config["weights"]["object_types"].items():
         for grid_name in specification["grids"]:
             grid = grids[grid_name]

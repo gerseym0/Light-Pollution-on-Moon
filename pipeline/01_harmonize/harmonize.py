@@ -290,7 +290,7 @@ def run(context: StageContext) -> None:
     body_radius_m = value_of(context.config["grids"]["body_radius_m"])
     special_ceiling = value_of(layers_config["conventions"]["float_special_pixel_ceiling"])
     grids = build_grids(context.config["grids"], context.grid_profile)
-    stats_lines = ["| продукт | сетка | единицы | статистика |", "|---|---|---|---|"]
+    stats_lines = ["| product | grid | units | statistics |", "|---|---|---|---|"]
     for name, product in layers_config["harmonized_products"].items():
         for grid_name in product["grids"]:
             grid = grids[grid_name]
@@ -316,8 +316,8 @@ def run(context: StageContext) -> None:
     for name, spec in vector_config.items():
         frame = harmonize_vector(spec, body_radius_m, radius_tolerance_m)
         frame.to_file(vector_path, layer=name, engine="pyogrio")
-        stats_lines.append(f"| {name} | vectors.gpkg | - | {len(frame)} объектов, {', '.join(sorted(frame.geom_type.unique()))} |")
+        stats_lines.append(f"| {name} | vectors.gpkg | - | {len(frame)} features, {', '.join(sorted(frame.geom_type.unique()))} |")
         print(f"  vector {name}: {len(frame)}", flush=True)
-    grid_lines = [f"- {grid.name}: {grid.width} x {grid.height}, шаг {grid.cell_size_m:.1f} m, {grid.crs}" for grid in grids.values()]
-    report = ["# 01_harmonize: рабочие сетки и слои", "", *grid_lines, "", *stats_lines]
+    grid_lines = [f"- {grid.name}: {grid.width} x {grid.height}, step {grid.cell_size_m:.1f} m, {grid.crs}" for grid in grids.values()]
+    report = ["# 01_harmonize: working grids and layers", "", *grid_lines, "", *stats_lines]
     (context.qa_directory / STATS_FILE_NAME).write_text("\n".join(report) + "\n", encoding="utf-8")

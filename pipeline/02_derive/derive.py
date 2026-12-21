@@ -452,7 +452,7 @@ def run(context: StageContext) -> None:
     produce(state, equirectangular, "distance_to_pyroclastic_km", "km", ["pyroclastic_mask"], settings["distances"], lambda: distance_to_pyroclastic_km(state, equirectangular, pyroclastic, unit_names))
     legend = ["code,unit"] + [f"{index + 1},{name}" for index, name in enumerate(unit_names)]
     (context.qa_directory / GEOLOGIC_LEGEND_FILE_NAME).write_text("\n".join(legend) + "\n", encoding="utf-8")
-    report = ["# 02_derive: производные слои", "", "| слой | сетка | единицы | статистика |", "|---|---|---|---|", *state.stats_lines]
+    report = ["# 02_derive: derived layers", "", "| layer | grid | units | statistics |", "|---|---|---|---|", *state.stats_lines]
     (context.qa_directory / STATS_FILE_NAME).write_text("\n".join(report) + "\n", encoding="utf-8")
 
 

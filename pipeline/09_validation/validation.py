@@ -48,11 +48,11 @@ def comparison_lines(nodes: geopandas.GeoDataFrame, reference_nodes: geopandas.G
         regional_matches += int(bool(numpy.any(distances_km <= regional_radius_km)))
     count = len(reference_nodes)
     return [
-        f"Узлов в прототипе: {count}; в этом прогоне: {len(nodes)}.",
-        f"- тот же тип ближе {match_radius_km:g} km: {same_type_matches} ({same_type_matches / count:.0%})",
-        f"- любой узел ближе {regional_radius_km:g} km (тот же район): {regional_matches} ({regional_matches / count:.0%})",
+        f"Nodes in prototype: {count}; in this run: {len(nodes)}.",
+        f"- same type closer than {match_radius_km:g} km: {same_type_matches} ({same_type_matches / count:.0%})",
+        f"- any node closer than {regional_radius_km:g} km (same region): {regional_matches} ({regional_matches / count:.0%})",
         "",
-        "| тип | прототип | этот прогон |",
+        "| type | prototype | this run |",
         "|---|---|---|",
         *[f"| {node_type} | {int((reference_nodes['node_type'] == node_type).sum())} | {int((nodes['node_type'] == node_type).sum())} |" for node_type in sorted(set(reference_nodes["node_type"]) | set(nodes["node_type"]))],
     ]
@@ -64,7 +64,7 @@ def run(context: StageContext) -> None:
     body_radius_m = value_of(context.config["grids"]["body_radius_m"])
     nodes = geopandas.read_file(context.work_directory / NETWORK_FILE_NAME, layer="nodes", engine="pyogrio")
     vectors_path = context.work_directory / VECTOR_FILE_NAME
-    lines = ["# Сверка мест модели с независимыми исследованиями", "", f"Сетка: {context.grid_profile}; узлов: {len(nodes)}.", "", "| эталон | ближайший узел модели | тип | расстояние, km |", "|---|---|---|---|"]
+    lines = ["# Validation of model sites against independent studies", "", f"Grid: {context.grid_profile}; nodes: {len(nodes)}.", "", "| reference | nearest model node | type | distance, km |", "|---|---|---|---|"]
     for reference in validation["point_references"].values():
         lines.append(reference_row(reference["label"], value_of(reference["longitude_deg"]), value_of(reference["latitude_deg"]), nodes, body_radius_m))
     pits = geopandas.read_file(vectors_path, layer="pits", engine="pyogrio")
@@ -72,7 +72,7 @@ def run(context: StageContext) -> None:
         pit = pits[pits["Name"] == reference["name"]].geometry.iloc[0]
         lines.append(reference_row(reference["label"], pit.x, pit.y, nodes, body_radius_m))
     units = geopandas.read_file(vectors_path, layer="geologic_units", engine="pyogrio")
-    unit_lines = ["", "## Вулканические плато (единица геологической карты)", "", "| эталон | центроид (широта, долгота) | ближайший узел до центроида, km | узлов внутри единицы |", "|---|---|---|---|"]
+    unit_lines = ["", "## Volcanic plateaus (geologic map unit)", "", "| reference | centroid (latitude, longitude) | nearest node to centroid, km | nodes inside unit |", "|---|---|---|---|"]
     for reference in validation["geologic_unit_references"].values():
         geometry = unit_geometry(units, reference)
         centroid = geometry.centroid
@@ -81,7 +81,7 @@ def run(context: StageContext) -> None:
         unit_lines.append(f"| {reference['label']} | {centroid.y:.2f}, {centroid.x:.2f} | {centroid_distance_km:.0f} | {len(nodes_inside(nodes, geometry))} |")
     mare = geopandas.read_file(vectors_path, layer="mare_boundaries", engine="pyogrio")
     reported_types = validation["mare_references"]["resource_types_reported"]
-    mare_lines = ["", "## Моря (LROC)", "", "| море | узлов внутри | " + " | ".join(reported_types) + " |", "|---|---|" + "---|" * len(reported_types)]
+    mare_lines = ["", "## Maria (LROC)", "", "| mare | nodes inside | " + " | ".join(reported_types) + " |", "|---|---|" + "---|" * len(reported_types)]
     for name in validation["mare_references"]["names"]:
         geometry = shapely.union_all(mare[mare["MARE_NAME"] == name].geometry.to_numpy())
         inside = nodes_inside(nodes, geometry)
@@ -91,7 +91,7 @@ def run(context: StageContext) -> None:
     reference_path = PROJECT_ROOT / "data" / "work" / reference_profile / NETWORK_FILE_NAME
     if reference_profile != context.grid_profile and reference_path.exists():
         reference_nodes = geopandas.read_file(reference_path, layer="nodes", engine="pyogrio")
-        lines += ["", f"## Сравнение с сетью {reference_profile}", "", *comparison_lines(nodes, reference_nodes, value_of(sensitivity["match_radius_km"]), value_of(sensitivity["regional_match_radius_km"]), body_radius_m)]
+        lines += ["", f"## Comparison with network {reference_profile}", "", *comparison_lines(nodes, reference_nodes, value_of(sensitivity["match_radius_km"]), value_of(sensitivity["regional_match_radius_km"]), body_radius_m)]
     report = "\n".join(lines) + "\n"
     (context.qa_directory / REPORT_FILE_NAME).write_text(report, encoding="utf-8")
     print(report, flush=True)

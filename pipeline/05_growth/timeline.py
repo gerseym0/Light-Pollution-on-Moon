@@ -166,14 +166,14 @@ def run(context: StageContext) -> None:
     }
     (context.work_directory / RESULT_FILE_NAME).write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
     save_figure(context.qa_directory / FIGURE_FILE_NAME, result, target)
-    lines = ["# 05_timeline", "", f"Прогонов: {value_of(config['draws'])}; seed {value_of(config['seed'])}; перцентили {list(PERCENTILES)}", "",
-             f"Начало постоянного присутствия: {summary['start_year_quantiles']} (проверка: Metaculus {value_of(config['start']['crowd_check_year'])})",
-             f"Потолок по воде, человек: {summary['ceiling_quantiles']}",
-             f"Доля прогонов, где вода позволяет {target:.0f} человек: {summary['share_of_runs_allowing_target']:.1%}",
-             f"Год, когда население достигает {target:.0f} (среди этих прогонов): {summary['target_year_quantiles_allowed_runs']}",
-             f"Год половины потолка: {summary['half_ceiling_year_quantiles']}", "", "| год | население (перцентили) |", "|---|---|"]
+    lines = ["# 05_timeline", "", f"Draws: {value_of(config['draws'])}; seed {value_of(config['seed'])}; percentiles {list(PERCENTILES)}", "",
+             f"Start of permanent presence: {summary['start_year_quantiles']} (check: Metaculus {value_of(config['start']['crowd_check_year'])})",
+             f"Water ceiling, persons: {summary['ceiling_quantiles']}",
+             f"Share of draws where water allows {target:.0f} persons: {summary['share_of_runs_allowing_target']:.1%}",
+             f"Year population reaches {target:.0f} (among these draws): {summary['target_year_quantiles_allowed_runs']}",
+             f"Year of half ceiling: {summary['half_ceiling_year_quantiles']}", "", "| year | population (percentiles) |", "|---|---|"]
     lines += [f"| {year} | {values} |" for year, values in summary["population_quantiles_by_year"].items()]
-    lines += ["", f"Отношения фактических и плановых сроков: {summary['schedule_ratios']}", f"Лет от основания колоний до {value_of(config['growth']['reference_population'])}: {summary['colony_years_to_reference']}"]
+    lines += ["", f"Actual to planned schedule ratios: {summary['schedule_ratios']}", f"Years from colony founding to {value_of(config['growth']['reference_population'])}: {summary['colony_years_to_reference']}"]
     (context.qa_directory / REPORT_FILE_NAME).write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"  start {summary['start_year_quantiles']}, ceiling {summary['ceiling_quantiles']}", flush=True)
     print(f"  target {target:.0f}: allowed in {summary['share_of_runs_allowing_target']:.1%} of runs, year {summary['target_year_quantiles_allowed_runs']}", flush=True)

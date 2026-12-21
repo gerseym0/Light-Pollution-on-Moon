@@ -47,13 +47,15 @@ MINIMUM_COS_LATITUDE = 1.0e-3
 HALF_TURN_DEG = 180.0
 KNIGHT_MOVES = (((1, 2), ((0, 1), (1, 1))), ((2, 1), ((1, 0), (1, 1))), ((1, -2), ((0, -1), (1, -1))), ((2, -1), ((1, 0), (1, -1))))
 KNIGHT_EDGE_CELLS = 4.0
-TERRAIN_CLASSES = ("море - море", "материк - материк", "берег - берег")
+TERRAIN_CLASSES = ("mare - mare", "highland - highland", "coast - coast")
 POPULATION_CLASSES = ((5000.0, math.inf, "5k+"), (1000.0, 5000.0, "1k-5k"), (100.0, 1000.0, "100-1k"), (0.0, 100.0, "10-100"))
 MAP_SIZE_IN = (16.0, 8.5)
 NEARSIDE_SIZE_IN = (9.0, 9.0)
 FIGURE_DPI = 110
 TIER_STYLE = {"trunk_rail_power": ("#ffb347", 1.6), "road": ("#ffd28a", 0.9), "track": ("#c9b48a", 0.5)}
 NEARSIDE_TOWER_SPACING_KM = 11.8
+ROADSIDE_STREAM = 1
+NEIGHBOUR_CELL_OFFSETS = tuple((dx, dy, dz) for dx in (-1, 0, 1) for dy in (-1, 0, 1) for dz in (-1, 0, 1))
 
 growth_stage = importlib.import_module("pipeline.05_growth.growth")
 sites_stage = importlib.import_module("pipeline.04_sites.sites")
@@ -481,9 +483,51 @@ def growth_tower_positions(geometry: Any, body_radius_m: float) -> list[tuple[fl
     return positions
 
 
+def roadside_selection(population: numpy.ndarray, in_chain: numpy.ndarray, is_parent: numpy.ndarray, config: dict[str, Any], rng: numpy.random.Generator) -> numpy.ndarray:
+    candidates = (population < value_of(config["maximum_population"])) & ~in_chain & ~is_parent
+    return candidates & (rng.random(population.size) < value_of(config["share"]))
+
+
+def roadside_candidates(links: geopandas.GeoDataFrame, tiers: set[str], step_km: float, body_radius_m: float) -> tuple[numpy.ndarray, numpy.ndarray]:
+    longitudes, latitudes = [], []
+    for geometry, tier in zip(links.geometry, links["tier"]):
+        if tier not in tiers:
+            continue
+        for part in getattr(geometry, "geoms", [geometry]):
+            coordinates = shapely.get_coordinates(part)
+            if coordinates.shape[0] < 2:
+                continue
+            cumulative_km = numpy.concatenate([[0.0], numpy.cumsum(haversine_km(coordinates[:-1, 0], coordinates[:-1, 1], coordinates[1:, 0], coordinates[1:, 1], body_radius_m))])
+            stations_km = numpy.arange(0.5 * step_km, cumulative_km[-1], step_km)
+            longitudes.append(numpy.interp(stations_km, cumulative_km, coordinates[:, 0]))
+            latitudes.append(numpy.interp(stations_km, cumulative_km, coordinates[:, 1]))
+    if not longitudes:
+        return numpy.zeros(0), numpy.zeros(0)
+    return numpy.concatenate(longitudes), numpy.concatenate(latitudes)
+
+
+def roadside_places(candidate_vectors: numpy.ndarray, occupied_vectors: numpy.ndarray, count: int, separation_chord: float, rng: numpy.random.Generator) -> tuple[numpy.ndarray, int]:
+    if candidate_vectors.shape[0] == 0 or count == 0:
+        return numpy.zeros(0, dtype=numpy.int64), 0
+    free = cKDTree(occupied_vectors).query(candidate_vectors, k=1)[0] >= separation_chord
+    keys = numpy.floor(candidate_vectors / separation_chord).astype(numpy.int64)
+    buckets: dict[tuple[int, int, int], list[int]] = {}
+    chosen: list[int] = []
+    for index in rng.permutation(numpy.flatnonzero(free)):
+        key = (int(keys[index, 0]), int(keys[index, 1]), int(keys[index, 2]))
+        crowded = any(numpy.linalg.norm(candidate_vectors[other] - candidate_vectors[index]) < separation_chord for dx, dy, dz in NEIGHBOUR_CELL_OFFSETS for other in buckets.get((key[0] + dx, key[1] + dy, key[2] + dz), ()))
+        if crowded:
+            continue
+        chosen.append(int(index))
+        buckets.setdefault(key, []).append(int(index))
+        if len(chosen) == count:
+            break
+    return numpy.asarray(chosen, dtype=numpy.int64), int(free.sum())
+
+
 def share_table(settlements: geopandas.GeoDataFrame, masks: dict[str, tuple[numpy.ndarray, float]]) -> list[str]:
     total = float(settlements["population"].sum())
-    lines = ["| зона | доля населения | доля поселений | доля площади Луны |", "|---|---|---|---|"]
+    lines = ["| zone | population share | settlement share | Moon area share |", "|---|---|---|---|"]
     for name, (mask, area_share) in masks.items():
         lines.append(f"| {name} | {settlements['population'][mask].sum() / total:.1%} | {mask.mean():.1%} | {area_share:.1%} |")
     return lines
@@ -581,9 +625,15 @@ def run(context: StageContext) -> None:
         "has_spaceport": population >= value_of(config["spaceport_minimum_population"]),
     }, geometry=shapely.points(settlement_longitudes, settlement_latitudes), crs=GEOGRAPHIC_CRS)
     facility_cells = numpy.array([growth_stage.cell_index(routing_grid, lon, lat) for lon, lat in zip(facilities["longitude_deg"], facilities["latitude_deg"])])
-    node_vectors = numpy.vstack([settlement_vectors, facility_vectors])
-    node_cells = numpy.concatenate([cells_array, facility_cells])
-    masses = numpy.concatenate([population, facilities["power_kw"].to_numpy() / kilowatts_per_person])
+    roadside_config = config["roadside"]
+    roadside_rng = numpy.random.default_rng(numpy.random.SeedSequence(value_of(scenario["seed"])).spawn(ROADSIDE_STREAM + 1)[ROADSIDE_STREAM])
+    roadside = roadside_selection(population, in_chain, numpy.asarray(is_parent, dtype=bool), roadside_config, roadside_rng)
+    network_settlements = numpy.flatnonzero(~roadside)
+    facility_count = len(facilities)
+    node_ids = numpy.concatenate([network_settlements, count + numpy.arange(facility_count)])
+    node_vectors = numpy.vstack([settlement_vectors[network_settlements], facility_vectors])
+    node_cells = numpy.concatenate([cells_array[network_settlements], facility_cells])
+    masses = numpy.concatenate([population[network_settlements], facilities["power_kw"].to_numpy() / kilowatts_per_person])
     size = node_vectors.shape[0]
     limit_factor = value_of(network_config["route_cost_limit_factor"])
     straight_km = km_for_chord(numpy.linalg.norm(node_vectors[:, None, :] - node_vectors[None, :, :], axis=2), body_radius_m).astype(numpy.float32)
@@ -638,13 +688,31 @@ def run(context: StageContext) -> None:
         if float(start_vector @ node_vectors[second]) > float(start_vector @ node_vectors[first]):
             path_longitudes, path_latitudes = path_longitudes[::-1], path_latitudes[::-1]
         tier = TIER_NAMES[0] if flow >= upper else TIER_NAMES[1] if flow >= lower else TIER_NAMES[2]
-        link_records.append({"link_id": len(link_records), "from_node": first, "to_node": second, "flow": float(flow), "tier": tier, "length_km": length_km, "cost_km": route_cost, "in_spanning_tree": key in spanning, "refined": refined, "detailed": detailed, "from_mass": float(masses[first]), "to_mass": float(masses[second])})
+        link_records.append({"link_id": len(link_records), "from_node": int(node_ids[first]), "to_node": int(node_ids[second]), "flow": float(flow), "tier": tier, "length_km": length_km, "cost_km": route_cost, "in_spanning_tree": key in spanning, "refined": refined, "detailed": detailed, "from_mass": float(masses[first]), "to_mass": float(masses[second])})
         link_geometries.append(shapely.MultiLineString(growth_stage.split_antimeridian(path_longitudes, path_latitudes)))
     links_frame = geopandas.GeoDataFrame(link_records, geometry=link_geometries, crs=GEOGRAPHIC_CRS)
+    roadside_index = numpy.flatnonzero(roadside)
+    candidate_longitudes, candidate_latitudes = roadside_candidates(links_frame, set(value_of(roadside_config["tiers"])), value_of(roadside_config["candidate_step_km"]), body_radius_m)
+    chosen, free_candidates = roadside_places(unit_vectors(candidate_longitudes, candidate_latitudes), node_vectors, roadside_index.size, chord_for_km(value_of(roadside_config["minimum_separation_km"]), body_radius_m), roadside_rng)
+    moved = roadside_index[roadside_rng.permutation(roadside_index.size)[:chosen.size]]
+    moved_cells = numpy.array([growth_stage.cell_index(routing_grid, lon, lat) for lon, lat in zip(candidate_longitudes[chosen], candidate_latitudes[chosen])], dtype=numpy.int64)
+    settlement_longitudes, settlement_latitudes = settlement_longitudes.copy(), settlement_latitudes.copy()
+    settlement_longitudes[moved], settlement_latitudes[moved] = candidate_longitudes[chosen], candidate_latitudes[chosen]
+    cells_array = cells_array.copy()
+    cells_array[moved] = moved_cells
+    mare_at = numpy.nan_to_num(mare, nan=0.0).ravel()[cells_array]
+    coast_at = coast_km.ravel()[cells_array]
+    settlement_vectors = unit_vectors(settlement_longitudes, settlement_latitudes)
+    on_road = numpy.zeros(count, dtype=bool)
+    on_road[moved] = True
+    settlements = settlements.assign(longitude_deg=settlement_longitudes, latitude_deg=settlement_latitudes, cell=cells_array, mare_fraction=mare_at, contact_distance_km=coast_at, on_road=on_road)
+    settlements["geometry"] = geopandas.GeoSeries(shapely.points(settlement_longitudes, settlement_latitudes), index=settlements.index, crs=GEOGRAPHIC_CRS)
+    roadside_lines = [f"Roadside villages (D-075): settlements under {value_of(roadside_config['maximum_population']):g} persons, not cluster centres or chains, each with probability {value_of(roadside_config['share']):g}: {roadside_index.size}; left out of the network and placed on {', '.join(value_of(roadside_config['tiers']))} links (candidates every {value_of(roadside_config['candidate_step_km']):g} km, {free_candidates} at least {value_of(roadside_config['minimum_separation_km']):g} km from network nodes, villages at least that far apart): {chosen.size} placed, {roadside_index.size - chosen.size} left at their own places without links",
+                      f"On roads {int(on_road.sum())} settlements, {population[on_road].sum():.0f} persons ({population[on_road].sum() / population.sum():.0%})"]
     output_path = context.work_directory / SETTLEMENTS_FILE_NAME
     output_path.unlink(missing_ok=True)
     settlements.to_file(output_path, layer="settlements", engine="pyogrio")
-    facilities.assign(node_index=numpy.arange(count, size)).to_file(output_path, layer="facilities", engine="pyogrio")
+    facilities.assign(node_index=count + numpy.arange(facility_count)).to_file(output_path, layer="facilities", engine="pyogrio")
     links_frame.to_file(output_path, layer="links", engine="pyogrio")
     save_map(context.qa_directory / MAP_FILE_NAME, mare, settlements, facilities, links_frame)
     save_nearside(context.qa_directory / NEARSIDE_FILE_NAME, mare.ravel()[::7], longitudes.ravel()[::7], latitudes.ravel()[::7], settlements, links_frame, body_radius_m)
@@ -652,37 +720,38 @@ def run(context: StageContext) -> None:
     mare_cells, coast_cells = mare.ravel() >= MARE_THRESHOLD, coast_km.ravel() <= value_of(intensity_config["coast_width_km"])
     far_cells, polar_cells = numpy.abs(longitudes.ravel()) > FAR_SIDE_LONGITUDE_DEG, numpy.abs(latitudes.ravel()) > POLAR_LATITUDE_DEG
     masks = {
-        "моря": (mare_at >= MARE_THRESHOLD, area[mare_cells].sum() / area_total),
-        f"полоса {value_of(intensity_config['coast_width_km']):.0f} km у границы море-материк": (coast_at <= value_of(intensity_config["coast_width_km"]), area[coast_cells].sum() / area_total),
-        "обратная сторона": (numpy.abs(settlement_longitudes) > FAR_SIDE_LONGITUDE_DEG, area[far_cells].sum() / area_total),
-        f"полярные районы |широта| > {POLAR_LATITUDE_DEG:.0f}": (numpy.abs(settlement_latitudes) > POLAR_LATITUDE_DEG, area[polar_cells].sum() / area_total),
+        "maria": (mare_at >= MARE_THRESHOLD, area[mare_cells].sum() / area_total),
+        f"band {value_of(intensity_config['coast_width_km']):.0f} km at the mare-highland boundary": (coast_at <= value_of(intensity_config["coast_width_km"]), area[coast_cells].sum() / area_total),
+        "far side": (numpy.abs(settlement_longitudes) > FAR_SIDE_LONGITUDE_DEG, area[far_cells].sum() / area_total),
+        f"polar regions |latitude| > {POLAR_LATITUDE_DEG:.0f}": (numpy.abs(settlement_latitudes) > POLAR_LATITUDE_DEG, area[polar_cells].sum() / area_total),
     }
-    degree = numpy.bincount(numpy.concatenate([links_frame["from_node"], links_frame["to_node"]]), minlength=size)
+    degree = numpy.bincount(numpy.concatenate([links_frame["from_node"], links_frame["to_node"]]), minlength=count + facility_count)[node_ids]
     chain_vectors = settlement_vectors[in_chain]
     chain_gap_km = km_for_chord(numpy.sort(numpy.linalg.norm(chain_vectors[:, None, :] - chain_vectors[None, :, :], axis=2), axis=1)[:, 1], body_radius_m) if chain_vectors.shape[0] > 1 else numpy.zeros(1)
-    chain_lines = [f"Граница крупных морей (сглаживание {value_of(chain_config['smoothing_km']):.0f} km, моря и острова от {value_of(chain_config['minimum_area_km2']):.0f} km2, |долгота| до {value_of(chain_config['longitude_limit_deg']):.0f} град): {int(contact.sum())} клеток, ~{int(contact.sum()) * cell_km:.0f} km",
-                   f"Места через {value_of(chain_config['spacing_km']):.0f} km, лучшие условия первыми: {len(chain_places)}; S = пригодность жилья^{value_of(intensity_config['habitat_exponent']):g} x доступность материка x ресурсы моря x ресурсы материка в радиусе ровера {rover_radius_km:.0f} km",
-                   f"Уже заняты посёлками прежнего расселения (ближе {spacing_km / 2.0:.0f} km): {covered_places}; свободные места с S не ниже квантиля {value_of(chain_config['vacant_quantile']):g}: {len(chain_cells)} - туда встали прибрежные посёлки; столько же самых малых посёлков прежнего расселения убрано, их ранги (самые малые) перешли прибрежным посёлкам: число, население и размеры прежних городов не изменились",
-                   f"В цепях {in_chain.sum()} поселений, {population[in_chain].sum():.0f} человек ({population[in_chain].sum() / population.sum():.0%}); расстояние до ближайшего соседа по цепи: медиана {numpy.median(chain_gap_km):.0f} km"]
-    class_lines = ["| класс | поселений | людей |", "|---|---|---|"] + [f"| {name} | {int(((population >= low) & (population < high)).sum())} | {population[(population >= low) & (population < high)].sum():.0f} |" for low, high, name in POPULATION_CLASSES]
+    chain_lines = [f"Boundary of large maria (smoothing {value_of(chain_config['smoothing_km']):.0f} km, maria and islands from {value_of(chain_config['minimum_area_km2']):.0f} km2, |longitude| up to {value_of(chain_config['longitude_limit_deg']):.0f} deg): {int(contact.sum())} cells, ~{int(contact.sum()) * cell_km:.0f} km",
+                   f"Places every {value_of(chain_config['spacing_km']):.0f} km, best conditions first: {len(chain_places)}; S = habitat suitability^{value_of(intensity_config['habitat_exponent']):g} x highland access x mare resources x highland resources within rover radius {rover_radius_km:.0f} km",
+                   f"Already taken by earlier settlements (closer than {spacing_km / 2.0:.0f} km): {covered_places}; free places with S not below quantile {value_of(chain_config['vacant_quantile']):g}: {len(chain_cells)} - coastal settlements placed there; the same number of the smallest earlier settlements removed, their (smallest) ranks passed to the coastal ones: count, population and sizes of earlier towns unchanged",
+                   f"In chains {in_chain.sum()} settlements, {population[in_chain].sum():.0f} persons ({population[in_chain].sum() / population.sum():.0%}); distance to nearest chain neighbour: median {numpy.median(chain_gap_km):.0f} km"]
+    class_lines = ["| class | settlements | people |", "|---|---|---|"] + [f"| {name} | {int(((population >= low) & (population < high)).sum())} | {population[(population >= low) & (population < high)].sum():.0f} |" for low, high, name in POPULATION_CLASSES]
     refined_mask = links_frame["refined"].to_numpy()
     reference = check_config["reference"]
-    network_lines = [f"Кандидаты - соседи по сферической триангуляции Делоне: {link_counts['delaunay']}; трассируемых (трудозатраты не больше {limit_factor:g} x прямое) {link_counts['routable']}",
-                     f"Связь строится, если нет соседа, через которого путь легче (граф Габриэля по трудозатратам на рельефе): {link_counts['gabriel']}; колеи к соседям до {value_of(network_config['local_track_km']):.0f} km: {link_counts['local']}; остовное дерево по трудозатратам: {link_counts['spanning']}; всего {link_counts['kept']}, построено {len(links_frame)}",
-                     f"Трассы уточнены по рельефу на сетке {refine_grid.cell_size_m / METRES_PER_KILOMETRE:.2f} km: {int(refined_mask.sum())} из {len(links_frame)}; длина по уточнённым трассам {numpy.array(routed_km)[refined_mask].sum():.0f} km против {coarse_km[refined_mask].sum():.0f} km по грубой сетке",
-                     f"Детальная прокладка (D-061): сетка {detail_grid.cell_size_m / METRES_PER_KILOMETRE:.3f} km, 16 направлений, коридор +-{value_of(network_config['detail_margin_km']):g} km, куски по {value_of(network_config['detail_chunk_km']):g} km, сглаживание по {value_of(network_config['smoothing_vertices'])} вершинам: {int(links_frame['detailed'].sum())} из {len(links_frame)}", "",
-                     "| пары соседей | соседей по Делоне | связей | доля |", "|---|---|---|---|"] + [f"| {name} | {int(mask.sum())} | {int((mask & built_mask).sum())} | {(mask & built_mask).sum() / max(int(mask.sum()), 1):.0%} |" for name, mask in terrain_masks.items()]
-    detour_lines = [f"Проверка, не цель: индекс обхода (сумма сетевых длин / сумма прямых по всем парам узлов) по полосам прямого расстояния. Земные значения: {value_of(reference['cities_us'])} - пары 200 крупнейших городов США, почти одинаково на всех расстояниях (Aldous & Ganesan 2013); {value_of(reference['motorways'])} +- 0.1 - сети автомагистралей (Wang et al. 2024)", "",
-                    "| прямое расстояние, km | пар узлов | обход |", "|---|---|---|"] + [f"| {band_edges_km[band]:.0f}-{band_edges_km[band + 1]:.0f} | {int(pair_counts[band])} | {detour[band]:.3f} |" for band in range(band_count)]
-    tier_lines = ["| ярус | рёбер | длина, km |", "|---|---|---|"] + [f"| {tier} | {int((links_frame['tier'] == tier).sum())} | {links_frame.loc[links_frame['tier'] == tier, 'length_km'].sum():.0f} |" for tier in TIER_NAMES]
+    network_lines = [f"Candidates - neighbours in spherical Delaunay triangulation: {link_counts['delaunay']}; routable (effort at most {limit_factor:g} x straight) {link_counts['routable']}",
+                     f"A link is built if no neighbour offers an easier path (Gabriel graph by terrain effort): {link_counts['gabriel']}; tracks to neighbours up to {value_of(network_config['local_track_km']):.0f} km: {link_counts['local']}; effort spanning tree: {link_counts['spanning']}; total {link_counts['kept']}, built {len(links_frame)}",
+                     f"Routes refined over terrain on grid {refine_grid.cell_size_m / METRES_PER_KILOMETRE:.2f} km: {int(refined_mask.sum())} of {len(links_frame)}; refined route length {numpy.array(routed_km)[refined_mask].sum():.0f} km versus {coarse_km[refined_mask].sum():.0f} km on the coarse grid",
+                     f"Detailed routing (D-061): grid {detail_grid.cell_size_m / METRES_PER_KILOMETRE:.3f} km, 16 directions, corridor +-{value_of(network_config['detail_margin_km']):g} km, chunks of {value_of(network_config['detail_chunk_km']):g} km, smoothing over {value_of(network_config['smoothing_vertices'])} vertices: {int(links_frame['detailed'].sum())} of {len(links_frame)}", "",
+                     "| neighbour pairs | Delaunay neighbours | links | share |", "|---|---|---|---|"] + [f"| {name} | {int(mask.sum())} | {int((mask & built_mask).sum())} | {(mask & built_mask).sum() / max(int(mask.sum()), 1):.0%} |" for name, mask in terrain_masks.items()]
+    detour_lines = [f"Check, not a target: detour index (sum of network lengths / sum of straight lengths over all node pairs) by straight-distance band. Earth values: {value_of(reference['cities_us'])} - pairs of the 200 largest US cities, nearly the same at all distances (Aldous & Ganesan 2013); {value_of(reference['motorways'])} +- 0.1 - motorway networks (Wang et al. 2024)", "",
+                    "| straight distance, km | node pairs | detour |", "|---|---|---|"] + [f"| {band_edges_km[band]:.0f}-{band_edges_km[band + 1]:.0f} | {int(pair_counts[band])} | {detour[band]:.3f} |" for band in range(band_count)]
+    tier_lines = ["| tier | edges | length, km |", "|---|---|---|"] + [f"| {tier} | {int((links_frame['tier'] == tier).sum())} | {links_frame.loc[links_frame['tier'] == tier, 'length_km'].sum():.0f} |" for tier in TIER_NAMES]
     top = settlements.sort_values("rank").head(12)[["rank", "population", "longitude_deg", "latitude_deg", "mare_fraction", "contact_distance_km"]].round(2)
-    report = ["# 05_settlements", "", f"Население {settlements['population'].sum():.0f} в {count} поселениях (крупнейшее {largest:.0f}, наименьшее {population.min():.1f}); центров кластеров {int(numpy.sum(is_parent))}; итоговое разнесение центров {final_separation_km:.1f} km",
-              f"Мощность: бытовая {settlements['power_kw'].sum() / 1000:.0f} MW, промышленная {facilities['power_kw'].sum() / 1000:.0f} MW ({len(facilities)} объектов)", "", *class_lines, "", "## Где живут люди", "", *share_table(settlements, masks), "", "## Цепи вдоль берегов (D-053)", "", *chain_lines, "",
-              "## Сеть (D-051)", "", f"Узлов {size}; построено связей {len(links_frame)}; средняя степень {degree.mean():.2f}; длина {links_frame['length_km'].sum():.0f} km", "", *network_lines, "", *tier_lines, "",
-              "## Индекс обхода", "", *detour_lines, "", "## Крупнейшие поселения", "", top.to_string(index=False)]
+    report = ["# 05_settlements", "", f"Population {settlements['population'].sum():.0f} in {count} settlements (largest {largest:.0f}, smallest {population.min():.1f}); cluster centres {int(numpy.sum(is_parent))}; final centre separation {final_separation_km:.1f} km",
+              f"Power: domestic {settlements['power_kw'].sum() / 1000:.0f} MW, industrial {facilities['power_kw'].sum() / 1000:.0f} MW ({len(facilities)} facilities)", "", *class_lines, "", "## Where people live", "", *share_table(settlements, masks), "", "## Coastal chains (D-053)", "", *chain_lines, "",
+              "## Roadside villages (D-075)", "", *roadside_lines, "", "## Network (D-051)", "", f"Nodes {size}; links built {len(links_frame)}; mean degree {degree.mean():.2f}; length {links_frame['length_km'].sum():.0f} km", "", *network_lines, "", *tier_lines, "",
+              "## Detour index", "", *detour_lines, "", "## Largest settlements", "", top.to_string(index=False)]
     (context.qa_directory / REPORT_FILE_NAME).write_text("\n".join(report) + "\n", encoding="utf-8")
     print(f"  settlements {count}, largest {largest:.0f}; links {len(links_frame)} (terrain Gabriel {link_counts['gabriel']}, local {link_counts['local']}, tree {link_counts['spanning']}), refined {int(refined_mask.sum())}, mean degree {degree.mean():.2f}, length {links_frame['length_km'].sum():.0f} km", flush=True)
     print(f"  detour by band {numpy.round(detour, 3).tolist()}", flush=True)
+    print(f"  roadside villages: {chosen.size} of {roadside_index.size} placed on roads, {population[on_road].sum():.0f} persons", flush=True)
     print(f"  chains: {len(chain_cells)} of {len(chain_places)} shore places ({covered_places} already covered), {population[in_chain].sum() / population.sum():.0%} of people", flush=True)
     for name, (mask, area_share) in masks.items():
         print(f"  {name}: population {settlements['population'][mask].sum() / total_population:.1%}, area {area_share:.1%}", flush=True)

@@ -6,3 +6,7 @@ data/
 *.npy
 *.tif
 qa/**/*.png
+docs/*.md
+qa/**/*.md
+docs/
+qa/**/*.log
