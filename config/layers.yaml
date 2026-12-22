@@ -1,43 +1,43 @@
 schema_version: 1
 status: draft_stage1
 generated_on: "2026-11-28"
-inventory_method: "Метки PDS3/PDS4 прочитаны как текст, заголовки TIFF и DAF разобраны побайтно, значения проверены выборкой (stdlib + numpy в VM). Сверка через GDAL - после установки окружения (этап 00_inventory)."
+inventory_method: "PDS3/PDS4 labels were read as text, TIFF and DAF headers parsed byte by byte, values checked on a sample (stdlib + numpy in a VM). The GDAL cross-check follows once the environment is installed (stage 00_inventory)."
 
 doi_status_legend:
-  label: "DOI или ссылка взяты из метки или README продукта"
-  web_verified: "проверено по сети 2026-11-28"
-  memory_unverified: "по памяти, обязательно проверить до METHODS.md и SOURCES.md"
+  label: "DOI or link taken from the product label or README"
+  web_verified: "checked online on 2026-11-28"
+  memory_unverified: "from memory, must be checked before METHODS.md and SOURCES.md"
 
 conventions:
   body_radius_m:
     value: 1737400
     unit: m
-    source: "A_AXIS_RADIUS = 1737.4 km во всех метках; сфера IAU 2015 для Луны"
+    source: "A_AXIS_RADIUS = 1737.4 km in all labels; IAU 2015 sphere for the Moon"
     doi: null
-    note: "Сфера, поэтому планетографическая и планетоцентрическая широты совпадают"
+    note: "A sphere, so planetographic and planetocentric latitudes coincide"
   reference_frame:
     value: "MOON_ME (mean Earth / polar axis, DE421)"
-    source: "COORDINATE_SYSTEM_NAME в метках LOLA; moon_de440_250416.tf: MOON_ME -> MOON_ME_DE440_ME421"
-    note: "Для рендера использовать MOON_ME из SPICE - совместим с картами LOLA, WAC, Kaguya"
+    source: "COORDINATE_SYSTEM_NAME in the LOLA labels; moon_de440_250416.tf: MOON_ME -> MOON_ME_DE440_ME421"
+    note: "Use MOON_ME from SPICE for rendering - it is compatible with the LOLA, WAC and Kaguya maps"
   target_crs:
     geographic: "IAU_2015:30100"
     equirectangular: "IAU_2015:30110"
     north_polar_stereographic: "IAU_2015:30130"
     south_polar_stereographic: "IAU_2015:30135"
-    note: "Коды из раздела 5.3 промпта; проверить через pyproj после установки"
+    note: "Codes from section 5.3 of the project brief; check with pyproj after installation"
   internal_longitude_domain:
     value: "-180..180 east"
-    note: "Предварительно, DECISIONS D-005. Источники 0..360 переводятся на этапе 01_harmonize"
+    note: "Preliminary, DECISIONS D-005. 0..360 sources are converted at stage 01_harmonize"
   float_special_pixel_ceiling:
     value: -1.0e+38
     unit: same_as_data
-    source: "ISIS special pixels (CORE_NULL и saturation 0xFF7FFFFB..0xFF7FFFFF) и nodata Kaguya -3.4028e38 лежат ниже"
-    note: "Любое float-значение ниже порога - nodata"
+    source: "ISIS special pixels (CORE_NULL and saturation 0xFF7FFFFB..0xFF7FFFFF) and Kaguya nodata -3.4028e38 lie below it"
+    note: "Any float value below the threshold is nodata"
   wac_null_value:
     value: "0xFF7FFFFB"
     unit: float32_bit_pattern
-    source: "CORE_NULL во встроенных метках WAC"
-    note: "Также служебные 0xFF7FFFFC..0xFF7FFFFF (saturation) - считать nodata"
+    source: "CORE_NULL in the embedded WAC labels"
+    note: "Service values 0xFF7FFFFC..0xFF7FFFFF (saturation) are also treated as nodata"
 
 layers:
 
@@ -45,10 +45,10 @@ layers:
     status: ok
     path: data/raw/01_sldem2015/SLDEM2015_128_60S_60N_000_360_FLOAT.IMG
     label: data/raw/01_sldem2015/SLDEM2015_128_60S_60N_000_360_FLOAT.LBL
-    format: "PDS3, отдельная метка, raw float32 LSB (PC_REAL)"
+    format: "PDS3, detached label, raw float32 LSB (PC_REAL)"
     gdal_driver: PDS
     size_bytes: 2831155200
-    size_check: "15360 x 46080 x 4 = 2831155200 - совпадает"
+    size_check: "15360 x 46080 x 4 = 2831155200 - matches"
     grid:
       projection: simple_cylindrical
       lines: 15360
@@ -59,22 +59,22 @@ layers:
       west_edge_deg: 0.0
       registration: pixel
       longitude_domain: "0..360"
-    quantity: "высота над сферой 1737.4 km"
+    quantity: "elevation above the 1737.4 km sphere"
     unit: km
     scale: 1.0
     offset: 0.0
     radius_offset_km: 1737.4
-    nodata: "не объявлено; в выборке не найдено"
+    nodata: "not declared; none found in the sample"
     label_range: [-8.717, 10.778]
     observed_range_sample: [-8.537, 10.232]
-    coverage: "lat -60..60, все долготы"
+    coverage: "lat -60..60, all longitudes"
     role: [relief_slope_roughness, render_relief, terminator_shadows]
     source: "LRO LOLA + SELENE TC, PDS LRO-L-LOLA-4-GDR-V1.0, SLDEM2015 V2.0"
     reference: "Barker M.K. et al. 2016, Icarus 273, 346-355"
     doi: "10.1016/j.icarus.2015.07.039"
     doi_status: memory_unverified
     credit: "NASA/GSFC/MIT LOLA team; JAXA/SELENE"
-    notes: "В DESCRIPTION метки ошибочно написано ~60 m; правильный шаг - MAP_SCALE 0.236901 km/pix (128 ppd). GDAL строит привязку из округлённого MAP_SCALE: сдвиг до 4 m (0.017 px) у краёв - принято как пренебрежимое (qa/inventory_report.md)"
+    notes: "The label DESCRIPTION wrongly says ~60 m; the correct step is MAP_SCALE 0.236901 km/pix (128 ppd). GDAL builds the georeference from the rounded MAP_SCALE: a shift of up to 4 m (0.017 px) at the edges, accepted as negligible (qa/inventory_report.md)"
 
   lola_polar_dem:
     status: ok
@@ -84,12 +84,12 @@ layers:
     labels:
       north: data/raw/02_lola_polar_dem/LDEM_60N_240M.LBL
       south: data/raw/02_lola_polar_dem/LDEM_60S_240M.LBL
-    format: "PDS3, отдельная метка, int16 LSB"
+    format: "PDS3, detached label, int16 LSB"
     gdal_driver: PDS
-    size_check: "7760 x 7760 x 2 = 120435200 - совпадает для обоих"
+    size_check: "7760 x 7760 x 2 = 120435200 - matches for both"
     grid:
       projection: polar_stereographic
-      true_scale_latitude: "полюс"
+      true_scale_latitude: "pole"
       lines: 7760
       samples: 7760
       pixel_m: 240
@@ -97,34 +97,34 @@ layers:
       center_offset_px: 3879.5
       edge_mid_latitude_deg: 60.0
       corner_latitude_deg: 48.49
-    quantity: "высота над сферой 1737400 m"
+    quantity: "elevation above the 1737400 m sphere"
     unit: m
     scale: 0.5
     offset: 0.0
     radius_offset_m: 1737400.0
-    nodata: "не объявлено; DN -32768 в выборке нет"
+    nodata: "not declared; no DN -32768 in the sample"
     label_range_dn: {north: [-12189, 12467], south: [-18253, 14049]}
-    product_version: {north: "V2.1 (до LRO_ES_45)", south: "V2.0 (до LRO_ES_54)"}
-    coverage: "60..90 по осям, до 48.5 по углам квадрата"
+    product_version: {north: "V2.1 (up to LRO_ES_45)", south: "V2.0 (up to LRO_ES_54)"}
+    coverage: "60..90 along the axes, down to 48.5 at the corners of the square"
     role: [relief_slope_roughness, render_relief_polar]
     source: "LRO LOLA, PDS LRO-L-LOLA-4-GDR-V1.0"
     reference: "Smith D.E. et al. 2017, Icarus 283, 70-91"
     doi: "10.1016/j.icarus.2016.06.006"
     doi_status: memory_unverified
     credit: "NASA/GSFC/MIT LOLA team"
-    notes: "Ориентация осей (долгота 0 вниз для севера, вверх для юга) - проверить по известным кратерам на этапе 01_harmonize"
+    notes: "Axis orientation (longitude 0 down for the north, up for the south) - check against known craters at stage 01_harmonize"
 
   wac_tio2:
     status: ok_with_stitching_rules
     path_glob: data/raw/03_wac_tio2/WAC_TIO2_E350*.IMG
     tiles: 8
-    format: "PDS3, метка встроена (1 запись), float32 LSB, BSQ"
+    format: "PDS3, embedded label (1 record), float32 LSB, BSQ"
     gdal_driver: PDS
     grid:
       projection: equirectangular
       pixels_per_degree: 76
       pixel_m: 398.991
-      tile_extent_deg: "90 по долготе x 70 по широте"
+      tile_extent_deg: "90 in longitude x 70 in latitude"
       north_tiles_lines: 5321
       south_tiles_lines: 5321
       samples_0450_tiles: 6841
@@ -133,20 +133,20 @@ layers:
       south_tiles_south_edge_deg: -70.013158
       longitude_domain: "0..360"
     stitching_rules:
-      - "Северные тайлы: строка 1 (центр 70.0066 N) целиком NULL - отбросить"
-      - "Южные тайлы: строка 5321 лежит южнее 70 S - отбросить или маскировать"
-      - "Тайлы 0450: столбец 6841 перекрывает первый столбец тайла 1350 - отбросить"
-    quantity: "TiO2, вес.%"
+      - "Northern tiles: line 1 (centre 70.0066 N) is entirely NULL - drop it"
+      - "Southern tiles: line 5321 lies south of 70 S - drop or mask it"
+      - "0450 tiles: column 6841 overlaps the first column of tile 1350 - drop it"
+    quantity: "TiO2, wt.%"
     unit: wt_percent
     scale: 1.0
     offset: 0.0
     nodata: "CORE_NULL 0xFF7FFFFB"
     below_detection_value: 1.0
-    below_detection_note: "<2 вес.% записано как 1 (метка); в выборке это 54-81% пикселей тайла"
+    below_detection_note: "<2 wt.% is stored as 1 (label); in the sample this is 54-81% of the tile pixels"
     observed_range_sample: [1.0, 39816.9]
     observed_p99: 9.3
-    outlier_note: "Выбросы до ~4e4 вес.% - артефакты; правило отсечения нужно (предложение: >20 вес.% -> nodata, проверить по Sato 2017)"
-    coverage: "lat -70..70, все долготы"
+    outlier_note: "Outliers up to ~4e4 wt.% are artefacts; a clipping rule is needed (proposal: >20 wt.% -> nodata, check against Sato 2017)"
+    coverage: "lat -70..70, all longitudes"
     role: [ilmenite_resource, helium3_model]
     source: "LROC WAC 321/415 nm, PDS LRO-L-LROC-5-RDR-V1.0, v1.2"
     reference: "Sato H. et al. 2017, Icarus 296, 216-238"
@@ -158,10 +158,10 @@ layers:
     status: ok
     path: data/raw/04_kaguya/Lunar_Kaguya_MIMap_MineralDeconv_FeOWeightPercent_50N50S.tif
     remote_url: "https://planetarymaps.usgs.gov/mosaic/Lunar_MI_mineral_maps/Lunar_Kaguya_MIMap_MineralDeconv_FeOWeightPercent_50N50S.tif"
-    format: "BigTIFF, без сжатия, по одной строке на strip, float32"
+    format: "BigTIFF, uncompressed, one row per strip, float32"
     gdal_driver: GTiff
     size_bytes: 37749555925
-    integrity: "таблица StripOffsets: 51200 strips подряд, конец последнего = размер файла; выборка 21 строки - данные на всех широтах"
+    integrity: "StripOffsets table: 51200 contiguous strips, the end of the last one = file size; a sample of 21 rows has data at all latitudes"
     grid:
       projection: geographic
       lines: 51200
@@ -171,20 +171,20 @@ layers:
       north_edge_deg: 50.0
       west_edge_deg: -180.0
       longitude_domain: "-180..180"
-      geokeys: "GCS_Moon_2000, сфера 1737400 m"
-    quantity: "FeO, вес.%"
+      geokeys: "GCS_Moon_2000, 1737400 m sphere"
+    quantity: "FeO, wt.%"
     unit: wt_percent
     nodata: -3.4028226550889045e+38
     observed_range_sample: [-0.399, 5778.4]
     observed_median: 6.8
-    outlier_note: "Отрицательные и >100 вес.% - артефакты деконволюции; правило отсечения определить по документации продукта"
-    read_strategy: "Только построчно; уменьшение блочным средним до рабочего шага требует полного прохода ~37.7 ГБ"
-    documentation: "data/raw/04_kaguya/Lemelin2016_LPSC2994.pdf (скачан 2026-11-28); USGS: подробности ограничений обещаны в будущей публикации"
-    usage_terms: "JAXA: кредит ©JAXA/SELENE, условия http://jda.jaxa.jp/en/service.php"
-    coverage: "lat -50..50, все долготы"
+    outlier_note: "Negative values and >100 wt.% are deconvolution artefacts; take the clipping rule from the product documentation"
+    read_strategy: "Row by row only; block averaging down to the working step needs a full pass of ~37.7 GB"
+    documentation: "data/raw/04_kaguya/Lemelin2016_LPSC2994.pdf (downloaded 2026-11-28); USGS: details of the limitations are promised in a future publication"
+    usage_terms: "JAXA: credit ©JAXA/SELENE, terms http://jda.jaxa.jp/en/service.php"
+    coverage: "lat -50..50, all longitudes"
     role: [feo_resource, al2o3_anorthosite_regression, ilmenite_support]
     source: "SELENE Multiband Imager, USGS Astrogeology mosaic"
-    reference: "Lemelin M. et al. 2016, LPSC 47 #2994 (карты MI 512 ppd); метод - Lemelin et al. 2015, JGR Planets 120, 869-887"
+    reference: "Lemelin M. et al. 2016, LPSC 47 #2994 (MI maps at 512 ppd); method - Lemelin et al. 2015, JGR Planets 120, 869-887"
     doi: "10.1002/2014JE004778"
     doi_status: memory_unverified
     credit: "JAXA/SELENE; Lemelin et al.; USGS Astrogeology"
@@ -193,18 +193,18 @@ layers:
     status: ok
     path: data/raw/04_kaguya/Lunar_Kaguya_MIMap_MineralDeconv_OpticalMaturityIndex_50N50S.tif
     remote_url: "https://planetarymaps.usgs.gov/mosaic/Lunar_MI_mineral_maps/Lunar_Kaguya_MIMap_MineralDeconv_OpticalMaturityIndex_50N50S.tif"
-    format: "BigTIFF, без сжатия, по одной строке на strip, float32"
+    format: "BigTIFF, uncompressed, one row per strip, float32"
     gdal_driver: GTiff
     size_bytes: 37749555925
-    integrity: "как у FeO: структура полная, данные на всех широтах"
+    integrity: "same as FeO: the structure is complete, data at all latitudes"
     grid: same_as_kaguya_feo
-    quantity: "OMAT (оптическая зрелость), безразмерный"
+    quantity: "OMAT (optical maturity), dimensionless"
     unit: dimensionless
     nodata: -3.4028226550889045e+38
     observed_range_sample: [0.0, 35.9]
     observed_median: 0.166
-    outlier_note: "Нули 0.5-4% пикселей строки и значения >1 - выяснить по документации (тени/артефакты)"
-    coverage: "lat -50..50, все долготы"
+    outlier_note: "Zeros in 0.5-4% of row pixels and values >1 - find out from the documentation (shadows/artefacts)"
+    coverage: "lat -50..50, all longitudes"
     role: [helium3_model, maturity]
     source: "SELENE Multiband Imager, USGS Astrogeology mosaic"
     reference: "Lemelin M. et al. 2016, LPSC 47 #2994"
@@ -215,16 +215,16 @@ layers:
   pyroclastic_deposits:
     status: REJECTED_wrong_body
     path: data/raw/05_pyroclastic/Shapefiles.zip
-    finding: "MD5 c9159bfce9a2eba4f0b4ab80c0770d24 совпадает с Zenodo 8200052 - пирокластика МЕРКУРИЯ (Leon-Dasi et al. 2023, Deep Learning Investigation of Mercury's Explosive Volcanism). Имена Havu, Bitin, Ular, Sarpa - меркурианские факулы."
-    contents: "114 shp без .prj: 36 жерл + 20 групп (по 2 варианта: deposit и original) + 2 именованных"
-    missing: "Vent_catalogue.xlsx отсутствует (его нет и на Zenodo)"
+    finding: "MD5 c9159bfce9a2eba4f0b4ab80c0770d24 matches Zenodo 8200052 - pyroclastics of MERCURY (Leon-Dasi et al. 2023, Deep Learning Investigation of Mercury's Explosive Volcanism). The names Havu, Bitin, Ular, Sarpa are faculae on Mercury."
+    contents: "114 shp without .prj: 36 vents + 20 groups (2 variants each: deposit and original) + 2 named"
+    missing: "Vent_catalogue.xlsx is missing (not on Zenodo either)"
     doi: "10.5281/zenodo.8200052"
     doi_status: web_verified
     replacement_candidates:
-      - "Геологическая карта (слой 12): единица Id (Imbrian Dark Mantle, пирокластика) и EIp (плато с тёмными мантийными отложениями)"
-      - "Каталог лунных LPD (Gaddis et al. 2003, Icarus 161, 262-280, doi 10.1016/S0019-1035(02)00036-2; Gustafson et al. 2012, JGR) - GIS-версию нужно найти"
+      - "Geologic map (layer 12): units Id (Imbrian Dark Mantle, pyroclastics) and EIp (plateaus with dark mantle deposits)"
+      - "Catalogue of lunar LPDs (Gaddis et al. 2003, Icarus 161, 262-280, doi 10.1016/S0019-1035(02)00036-2; Gustafson et al. 2012, JGR) - a GIS version has to be found"
     role_if_replaced: [glass_resource, ilmenite_support]
-    decision: "D-003: заменён единицами Id и EIp геологической карты; открытого GIS-каталога лунных LPD не найдено (2026-11-28)"
+    decision: "D-003: replaced by units Id and EIp of the geologic map; no open GIS catalogue of lunar LPDs was found (2026-11-28)"
 
   lola_illumination:
     status: ok
@@ -235,7 +235,7 @@ layers:
       sun_visibility_south: data/raw/06_lola_illumination/AVGVISIB_65S_240M_201608.IMG
       earth_visibility_north: data/raw/06_lola_illumination/AVGVISIB_65N_240M_201608_EARTH.IMG
       earth_visibility_south: data/raw/06_lola_illumination/AVGVISIB_65S_240M_201608_EARTH.IMG
-    format: "PDS3, отдельные метки, int16 LSB"
+    format: "PDS3, detached labels, int16 LSB"
     gdal_driver: PDS
     grid:
       projection: polar_stereographic
@@ -247,22 +247,22 @@ layers:
       edge_mid_latitude_deg: 65.0
       corner_latitude_deg: 55.2
     psr:
-      quantity: "флаг вечной тени 0/1"
+      quantity: "permanent shadow flag 0/1"
       scale: 0.000025
       offset: 0.5
       dn_values: [-20000, 20000]
     sun_visibility:
-      quantity: "средняя доля времени освещённости Солнцем 0..1"
+      quantity: "mean fraction of time in sunlight 0..1"
       scale: 0.00004
       offset: 0.0
       observed_max: {north: 0.846, south: 0.762}
     earth_visibility:
-      quantity: "средняя доля времени видимости диска Земли 0..1"
+      quantity: "mean fraction of time the Earth disk is visible 0..1"
       scale: 0.00004
       offset: 0.0
-    nodata: "не объявлено"
-    dem_basis: "LDEM_65N/S_240M, данные LOLA до 2013-07-18"
-    coverage: "65..90 по осям, до 55.2 по углам"
+    nodata: "not declared"
+    dem_basis: "LDEM_65N/S_240M, LOLA data up to 2013-07-18"
+    coverage: "65..90 along the axes, down to 55.2 at the corners"
     role: [ice_mine_mask, polar_energy, communications]
     source: "LRO LOLA, PDS LRO-L-LOLA-4-GDR-V1.0, V1.05"
     reference: "Mazarico E. et al. 2011, Icarus 211, 1066-1081"
@@ -274,9 +274,9 @@ layers:
     status: ok
     path: data/raw/07_diviner_ghrm/dghrm_tbol_sam_70s70n_tif.tif
     label: data/raw/07_diviner_ghrm/dghrm_tbol_sam_70s70n_tif.xml
-    format: "PDS4 + GeoTIFF, массив float32 LSB со смещения 143855"
-    gdal_driver: "GTiff (или PDS4)"
-    size_check: "17920 x 46080 x 4 + 143855 = 3303158255 - совпадает"
+    format: "PDS4 + GeoTIFF, float32 LSB array at offset 143855"
+    gdal_driver: "GTiff (or PDS4)"
+    size_check: "17920 x 46080 x 4 + 143855 = 3303158255 - matches"
     grid:
       projection: equirectangular
       lines: 17920
@@ -286,13 +286,13 @@ layers:
       north_edge_deg: 70.0
       west_edge_deg: -180.0
       longitude_domain: "-180..180"
-    quantity: "болометрическая температура в полночь с поправкой на уклон"
+    quantity: "bolometric temperature at midnight, slope-corrected"
     unit: K
-    unit_note: "Единица в XML не указана; K следует из названия и диапазона"
+    unit_note: "The unit is not given in the XML; K follows from the name and the range"
     nodata: NaN
     observed_range_sample: [57.2, 174.5]
     observed_median: 97.3
-    coverage: "lat -70..70, все долготы"
+    coverage: "lat -70..70, all longitudes"
     role: [thermal_environment, regolith_thermophysics]
     source: "LRO Diviner, PDS4 urn:nasa:pds:lro_diviner_derived1:data_derived_ghrm, v1.0 (2023-09-28)"
     reference: "Powell T.M. et al. 2023 (GHRM); Williams J.-P. et al. 2017, Icarus 283, 300-325"
@@ -305,13 +305,13 @@ layers:
     path: data/raw/07_diviner_ghrm/dghrm_ra_sam_70s70n_tif.tif
     label: data/raw/07_diviner_ghrm/dghrm_ra_sam_70s70n_tif.xml
     format: "PDS4 + GeoTIFF, float32"
-    gdal_driver: "GTiff (или PDS4)"
+    gdal_driver: "GTiff (or PDS4)"
     grid: same_as_diviner_ghrm_tbol
-    quantity: "каменистость - доля площади, покрытая камнями (подтверждено заголовком XML)"
+    quantity: "rock abundance - fraction of the area covered by rocks (confirmed by the XML title)"
     unit: fraction
     nodata: NaN
     nan_fraction_sample: 0.0017
-    nan_note: "NaN сосредоточены у краёв +-70 (2-4% строки)"
+    nan_note: "NaN concentrate at the +-70 edges (2-4% of a row)"
     observed_range_sample: [0.0, 0.397]
     observed_median: 0.0027
     coverage: "lat -70..70"
@@ -327,18 +327,18 @@ layers:
     files:
       north: data/raw/08_diviner_prp/dlre_prp_north.tab
       south: data/raw/08_diviner_prp/dlre_prp_south.tab
-    format: "ASCII, фиксированная длина записи 210 байт, CRLF, 1 строка заголовка; 15 столбцов через запятую"
+    format: "ASCII, fixed record length of 210 bytes, CRLF, 1 header line; 15 comma-separated columns"
     rows: 2880000
-    geometry: "треугольная сетка, вершины в км в лунной системе; центр треугольника - lon/lat/alt"
+    geometry: "triangular mesh, vertices in km in the lunar frame; triangle centre in lon/lat/alt"
     columns: [tri1_x, tri1_y, tri1_z, tri2_x, tri2_y, tri2_z, tri3_x, tri3_y, tri3_z, tri_clon, tri_clat, tri_calt, temp_avg, temp_max, ice_depth]
     units: {coordinates: km, angles: deg, temp_avg: K, temp_max: K, ice_depth: m}
-    temp_avg_note: "годовая средняя на глубине 2 см"
-    temp_max_note: "годовой максимум на поверхности"
+    temp_avg_note: "annual mean at a depth of 2 cm"
+    temp_max_note: "annual maximum at the surface"
     ice_depth_invalid: -999.0
-    ice_depth_note: "-999 если глубина устойчивости льда > 2.8738 m; 0 - лёд устойчив на поверхности"
-    coverage: "квадрат +-300 km от полюса: |lat| 75.9..89.0"
-    observed_sample: "Tmax 39..344 K; Tmax<110 K у 2.2% (N) и 3.7% (S) треугольников"
-    read_strategy: "потоково, фиксированные смещения столбцов"
+    ice_depth_note: "-999 if the ice stability depth is > 2.8738 m; 0 means ice is stable at the surface"
+    coverage: "square of +-300 km around the pole: |lat| 75.9..89.0"
+    observed_sample: "Tmax 39..344 K; Tmax<110 K in 2.2% (N) and 3.7% (S) of triangles"
+    read_strategy: "streaming, fixed column offsets"
     role: [ice_mine_suitability, cold_traps]
     source: "LRO Diviner, PDS LRO-L-DLRE-5-PRP-V2.0 (2018-02-21)"
     reference: "Paige D.A. et al. 2010, Science 330, 479-482"
@@ -348,16 +348,16 @@ layers:
 
   robbins_craters:
     status: DROPPED_unavailable
-    decision: "D-015: недоступен (astropedia не резолвится, резервный сервер не отдал файл); модель без Robbins"
+    decision: "D-015: unavailable (astropedia does not resolve, the backup server did not serve the file); the model runs without Robbins"
     target_directory: data/raw/09_craters_robbins
     download_url: "https://astropedia.astrogeology.usgs.gov/download/Moon/Research/Craters/lunar_crater_database_robbins_2018"
-    download_size_note: "USGS указывает 93 MB"
-    attempt_2026_11_28: "astropedia.astrogeology.usgs.gov не резолвится (DNS) - хост выведен из работы"
+    download_size_note: "USGS states 93 MB"
+    attempt_2026_11_28: "astropedia.astrogeology.usgs.gov does not resolve (DNS) - the host has been retired"
     fallback_url: "https://pdsimage2.wr.usgs.gov/Individual_Investigations/moon_lro.kaguya_multi_craterdatabase_robbins_2018/data/lunar_crater_database_robbins_2018.csv"
-    fallback_note: "имя файла не подтверждено листингом; если недоступно - работаем без Robbins (D-011)"
+    fallback_note: "the file name is not confirmed by a listing; if unavailable, work without Robbins (D-011)"
     landing_page: "https://astrogeology.usgs.gov/search/map/moon_crater_database_v1_robbins"
-    present: "только collection_data_inventory.csv/.xml (PDS4-коллекция moon_lro.kaguya_multi_craterdatabase_robbins_2018)"
-    fallback: "уклоны + каменистость Diviner (как предусмотрено промптом)"
+    present: "only collection_data_inventory.csv/.xml (PDS4 collection moon_lro.kaguya_multi_craterdatabase_robbins_2018)"
+    fallback: "slopes + Diviner rock abundance (as planned in the project brief)"
     reference: "Robbins S.J. 2019, JGR Planets 124, 871-892"
     doi: "10.1029/2018JE005592"
     doi_status: memory_unverified
@@ -366,8 +366,8 @@ layers:
     status: ok
     path: data/raw/10_lroc_pits/LUNAR_PIT_LOCATIONS_360.ZIP
     member: LUNAR_PIT_LOCATIONS_360.SHP
-    format: "ESRI Shapefile в zip (точки), читать через /vsizip/"
-    crs: "GEOGCS Moon 2000, сфера 1737400 m (.prj)"
+    format: "ESRI Shapefile in a zip (points), read through /vsizip/"
+    crs: "GEOGCS Moon 2000, 1737400 m sphere (.prj)"
     features: 278
     extent: "lat -78.06..72.47, lon 0.7..351.5"
     longitude_domain: "0..360"
@@ -384,16 +384,16 @@ layers:
     status: ok
     path: data/raw/11_lroc_scarps/POLAR_SCARP_LOCATIONS_360.ZIP
     member: POLAR_SCARP_LOCATIONS_360.SHP
-    format: "ESRI Shapefile в zip (точки)"
+    format: "ESRI Shapefile in a zip (points)"
     crs: "GCS_Moon_2000 (.prj)"
     features: 48
-    extent: "lat -86.28..87.59 (только |lat| >= 65)"
+    extent: "lat -86.28..87.59 (only |lat| >= 65)"
     longitude_domain: "0..360"
     key_fields: [NAME, LAT, LON, INDORCLUST]
-    geometry_limit: "точки, а не линии разломов - буфер строится от точки"
+    geometry_limit: "points, not fault lines - the buffer is built around a point"
     role: [seismic_hazard_buffer]
     source: "LROC polar lobate scarps"
-    reference: "Watters T.R. et al. 2015, Geology 43(10), 851-854 (цитирование по README); риск - Watters et al. 2024, PSJ 5:22"
+    reference: "Watters T.R. et al. 2015, Geology 43(10), 851-854 (cited from the README); hazard - Watters et al. 2024, PSJ 5:22"
     doi: "10.1130/G37120.1"
     doi_status: label
     credit: "NASA/GSFC/Arizona State University; Smithsonian"
@@ -406,8 +406,8 @@ layers:
       contacts: Unified_Geologic_Map_of_the_Moon_GIS/Lunar_GIS/Shapefiles/GeoContacts.shp
       linear_features: Unified_Geologic_Map_of_the_Moon_GIS/Lunar_GIS/Shapefiles/Linear_Features.shp
       unit_descriptions: Unified_Geologic_Map_of_the_Moon_GIS/Lunar_GIS/Symbol_LayerDefinitions/Unified_Geologic_Map_of_the_Moon_DOMU_descriptions.csv
-    format: "zip: шейпфайлы + File Geodatabase"
-    crs: "Moon2000 Equidistant Cylindrical, clon 0, метры (.prj)"
+    format: "zip: shapefiles + File Geodatabase"
+    crs: "Moon2000 Equidistant Cylindrical, clon 0, metres (.prj)"
     features_units: 12247
     unit_classes: 49
     unit_field: FIRST_Unit
@@ -425,7 +425,7 @@ layers:
     status: ok_with_stitching_rules
     path_glob: data/raw/13_wac_hapke/WAC_HAPKE_{643NM,566NM,415NM}_E350*.IMG
     tiles: 24
-    format: "PDS3, метка встроена (1 запись), float32 LSB"
+    format: "PDS3, embedded label (1 record), float32 LSB"
     gdal_driver: PDS
     grid:
       projection: equirectangular
@@ -438,19 +438,19 @@ layers:
       south_tiles_south_edge_deg: -70.0
       longitude_domain: "0..360"
     stitching_rules:
-      - "Северные тайлы: строка 1 (центр 70.0066 N) целиком NULL - отбросить; после этого N и S стыкуются на экваторе без перекрытия"
-    quantity: "медианная мозаика, фотометрически нормированная к i = g = 60, e = 0 по картам Hapke"
-    radiometric_quantity_note: "I/F или REFF - уточнить по RDRSIS; медиана 643 nm ~0.04 указывает на I/F (radiance factor)"
+      - "Northern tiles: line 1 (centre 70.0066 N) is entirely NULL - drop it; after that N and S join at the equator without overlap"
+    quantity: "median mosaic, photometrically normalised to i = g = 60, e = 0 with the Hapke maps"
+    radiometric_quantity_note: "I/F or REFF - check in RDRSIS; the 643 nm median of ~0.04 points to I/F (radiance factor)"
     unit: dimensionless
     nodata: "CORE_NULL 0xFF7FFFFB"
     observed_median: {nm643: 0.039, nm566: 0.034, nm415: 0.023}
-    invalid_note: "единичные нули и отрицательные (десятки на тайл) - nodata"
+    invalid_note: "isolated zeros and negative values (tens per tile) - nodata"
     rgb_mapping: {R: 643, G: 566, B: 415}
-    documentation: "data/raw/13_wac_hapke/RDRSIS.PDF (скачан 2026-11-28, 2528722 байт)"
+    documentation: "data/raw/13_wac_hapke/RDRSIS.PDF (downloaded 2026-11-28, 2528722 bytes)"
     coverage: "lat -70..70"
     role: [render_albedo_color, emission_regolith_albedo]
     source: "LROC WAC, PDS LRO-L-LROC-5-RDR-V1.0, v1.2"
-    reference: "Sato H. et al. 2017 (по метке: SATOETAL2017)"
+    reference: "Sato H. et al. 2017 (from the label: SATOETAL2017)"
     doi: null
     doi_status: label
     credit: "NASA/GSFC/Arizona State University"
@@ -459,7 +459,7 @@ layers:
     status: ok_with_discrepancy
     path: data/raw/14_hapke_params/WAC_HAPKEPARAMMAP_7BAND.IMG
     readme: data/raw/14_hapke_params/WAC_HAPKEPARAMMAP_README.TXT
-    format: "PDS3, метка встроена (5 записей x 1440 байт), float32 LSB, BSQ, 63 канала"
+    format: "PDS3, embedded label (5 records x 1440 bytes), float32 LSB, BSQ, 63 bands"
     gdal_driver: PDS
     grid:
       projection: equirectangular
@@ -469,11 +469,11 @@ layers:
       north_edge_deg: 70.0
       west_edge_deg: 0.0
       longitude_domain: "0..360"
-    band_order: "9 параметров (w, b, c, Bc0, hc, Bs0, hs, theta, phi) x 7 каналов (321, 360, 415, 566, 604, 643, 689 nm); канал k параметра p = 9*k + p"
+    band_order: "9 parameters (w, b, c, Bc0, hc, Bs0, hs, theta, phi) x 7 bands (321, 360, 415, 566, 604, 643, 689 nm); band k of parameter p = 9*k + p"
     observed_643nm: {w: [0.172, 0.645], b: [0.160, 0.304], c: [-0.249, 1.199], Bs0: [1.466, 2.212], hs: [0.0, 0.2], theta_deg: 23.657, Bc0: 0.0, hc: 1.0, phi: 0.0}
     discrepancies:
-      - "FILE_RECORDS = 145 учитывает один канал; фактический размер 7200 + 63*140*360*4 = 12708000 - совпадает с файлом"
-      - "README: phi fixed at 1.0; в данных phi = 0.0 везде. При phi = 0 коэффициент пористости K = 1 - проверить по Sato et al. 2014"
+      - "FILE_RECORDS = 145 counts one band only; the actual size 7200 + 63*140*360*4 = 12708000 matches the file"
+      - "README: phi fixed at 1.0; in the data phi = 0.0 everywhere. With phi = 0 the porosity factor K = 1 - check against Sato et al. 2014"
     role: [render_photometry]
     source: "LROC WAC, PDS LRO-L-LROC-5-RDR-V1.0, v1.1"
     reference: "Sato H., Robinson M.S., Hapke B., Denevi B.W., Boyd A.K. 2014, JGR Planets 119, 1775-1805"
@@ -486,9 +486,9 @@ layers:
     files:
       north: data/raw/15_lola_albedo/LDAM_50N_1000M_FLOAT.IMG
       south: data/raw/15_lola_albedo/LDAM_50S_1000M_FLOAT.IMG
-    format: "PDS3, отдельные метки, float32 LSB"
+    format: "PDS3, detached labels, float32 LSB"
     gdal_driver: PDS
-    size_check: "2532 x 2532 x 4 = 25644096 - совпадает"
+    size_check: "2532 x 2532 x 4 = 25644096 - matches"
     grid:
       projection: polar_stereographic
       lines: 2532
@@ -496,15 +496,15 @@ layers:
       pixel_m: 1000
       half_extent_m: 1266000
       center_offset_px: 1265.5
-    quantity: "нормальное альбедо на 1064 nm"
+    quantity: "normal albedo at 1064 nm"
     unit: dimensionless
-    nodata: "не объявлено; нулей и NaN нет"
+    nodata: "not declared; no zeros or NaN"
     observed_range: {north: [0.149, 0.569], south: [0.156, 0.577]}
     coverage: "50..90"
     role: [render_albedo_polar_above_70]
-    calibration_plan: "перевод к шкале WAC 643 nm регрессией по зоне перекрытия 50-70"
+    calibration_plan: "conversion to the WAC 643 nm scale by regression over the 50-70 overlap zone"
     source: "LRO LOLA, PDS LRO-L-LOLA-4-GDR-V1.0"
-    reference: "Lemelin M. et al. 2016, Icarus 273, 315-328 (по метке: LEMELINETAL2016)"
+    reference: "Lemelin M. et al. 2016, Icarus 273, 315-328 (from the label: LEMELINETAL2016)"
     doi: "10.1016/j.icarus.2016.02.006"
     doi_status: memory_unverified
     credit: "NASA/GSFC LOLA team"
@@ -518,10 +518,10 @@ layers:
       pck: data/raw/16_spice/pck00011.tpc
       leapseconds: data/raw/16_spice/naif0012.tls
     coverage:
-      de440s: "1849-12-26 .. 2150-01-22 (тела 1-10, 199, 299, 301, 399)"
-      moon_pa_de440: "1549-12-31 .. 2650-01-25 (фрейм 31008 MOON_PA_DE440)"
+      de440s: "1849-12-26 .. 2150-01-22 (bodies 1-10, 199, 299, 301, 399)"
+      moon_pa_de440: "1549-12-31 .. 2650-01-25 (frame 31008 MOON_PA_DE440)"
     frames: "MOON_ME -> MOON_ME_DE440_ME421 -> MOON_PA_DE440"
-    leapseconds_note: "naif0012 - последняя секунда 2017-01-01; для дат 2026-2027 актуальность сверить с IERS Bulletin C"
+    leapseconds_note: "naif0012 - last leap second 2017-01-01; for 2026-2027 dates check against IERS Bulletin C"
     radii: {moon_km: 1737.4, earth_km: [6378.1366, 6378.1366, 6356.7519]}
     role: [render_geometry]
     reference: "Park R.S. et al. 2021, AJ 161:105 (DE440); Acton C.H. 1996, PSS 44, 65-70 (SPICE)"
@@ -536,14 +536,14 @@ layers:
       points: data/raw/17_grail_lavatubes/Points.zip
       polygons: data/raw/17_grail_lavatubes/Polygons.zip
       pits_duplicate: data/raw/17_grail_lavatubes/Pit-locations.zip
-    format: "ESRI Shapefile в zip, экспорт LROC QuickMap"
-    crs: "GEOGCS UNK, сфера 1737400 m, градусы (.prj)"
-    longitude_domain: "-180..180 (в отличие от слоёв 10 и 11)"
+    format: "ESRI Shapefile in a zip, LROC QuickMap export"
+    crs: "GEOGCS UNK, 1737400 m sphere, degrees (.prj)"
+    longitude_domain: "-180..180 (unlike layers 10 and 11)"
     contents:
-      lines: "38 линий: широкие извилистые борозды (нумерация Hurwitz et al. 2013) и цепочки провалов (Sauro et al. 2020)"
-      points: "21 точка: Hong & Yi 2022, Kaku et al. 2017, Le Corre et al. 2025, Williams & Montesi 2025, Carrer et al. 2024"
-      polygons: "11 полигонов гравитационных аномалий: Chappaz et al. 2017, Zhu et al. 2024"
-      pits_duplicate: "278 точек - копия каталога LROC (слой 10); не использовать, мастер - слой 10"
+      lines: "38 lines: broad sinuous rilles (numbering of Hurwitz et al. 2013) and pit chains (Sauro et al. 2020)"
+      points: "21 points: Hong & Yi 2022, Kaku et al. 2017, Le Corre et al. 2025, Williams & Montesi 2025, Carrer et al. 2024"
+      polygons: "11 polygons of gravity anomalies: Chappaz et al. 2017, Zhu et al. 2024"
+      pits_duplicate: "278 points - a copy of the LROC catalogue (layer 10); do not use, layer 10 is the master"
     role: [shelter_candidates_low_weight]
     source: "Losarcos J.M., Dombard A. 2026, Current Evidence of Lunar Lava Tubes and Associated Surface Features, Zenodo v1.0"
     doi: "10.5281/zenodo.20516852"
@@ -556,11 +556,11 @@ layers:
     target_directory: data/raw/18_lroc_mare
     files: [LROC_GLOBAL_MARE_180.ZIP, LROC_GLOBAL_MARE_README.TXT]
     download_base: "https://pds.lroc.im-ldi.com/data/LRO-L-LROC-5-RDR-V1.0/LROLRC_2001/EXTRAS/SHAPEFILE/LROC_GLOBAL_MARE/"
-    format: "ESRI Shapefile в zip (полигоны), IAU Moon 2000, долготы -180..180"
+    format: "ESRI Shapefile in a zip (polygons), IAU Moon 2000, longitudes -180..180"
     coverage: "65N..65S"
     fields: [MARE_NAME, PERIMTR_KM, AREA_KM]
     role: [mare_mask, helium3_field_suitability]
-    reason: "Точнее маски морей по геологической карте 1:5 млн"
+    reason: "More accurate than the mare mask from the 1:5M geologic map"
     reference: "Nelson D.M. et al. 2014, LPSC 45 #2861"
     doi: null
     doi_status: web_verified
@@ -571,9 +571,9 @@ layers:
     target_directory: data/raw/19_lroc_copernican_craters
     files: [COPERNICAN_CRATERS_180.ZIP, COPERNICAN_CRATERS_README.TXT]
     download_base: "https://pds.lroc.im-ldi.com/data/LRO-L-LROC-5-RDR-V1.0/LROLRC_2001/EXTRAS/SHAPEFILE/COPERNICAN_CRATERS/"
-    format: "ESRI Shapefile в zip (полигоны), IAU Moon 2000, долготы -180..180"
+    format: "ESRI Shapefile in a zip (polygons), IAU Moon 2000, longitudes -180..180"
     coverage: "60N..60S"
-    content: "кратеры коперниканского возраста (<1.1 млрд лет) диаметром >10 km; самые молодые - лучевые, OMAT > 0.22"
+    content: "craters of Copernican age (<1.1 billion years) with diameter >10 km; the youngest are rayed, OMAT > 0.22"
     fields: [DIAM_KM, X_COORD, Y_COORD, COMMENTS, NAME]
     role: [fresh_crater_hard_mask]
     reference: "Ravi S., Mahanti P., Meyer H., Robinson M.S. 2016, AGU Fall Meeting"
@@ -586,10 +586,10 @@ layers:
     target_directory: data/raw/11_lroc_scarps
     files: [LOBATE_SCARPS_180.ZIP, LOBATE_SCARPS_README.TXT]
     download_base: "https://pds.lroc.im-ldi.com/data/LRO-L-LROC-5-RDR-V1.0/LROLRC_2001/EXTRAS/SHAPEFILE/LOBATE_SCARPS/"
-    format: "ESRI Shapefile в zip (линии), IAU Moon 2000, долготы -180..180"
-    coverage: "60N..60S (полярные - слой lroc_polar_scarps)"
+    format: "ESRI Shapefile in a zip (lines), IAU Moon 2000, longitudes -180..180"
+    coverage: "60N..60S (the polar ones are in layer lroc_polar_scarps)"
     role: [seismic_hazard_buffer]
-    reason: "Слой 11 покрывает только полюса и только точками; этот - линии в поясе +-60"
+    reason: "Layer 11 covers only the poles and only with points; this one has lines within +-60"
     reference: "Nelson D.M. et al. 2014, LPSC 45 #2861"
     doi: null
     doi_status: web_verified
@@ -640,12 +640,12 @@ environment_check:
   earth_moon_distance_km:
     value: [356000, 407000]
     unit: km
-    source: "Диапазон расстояния перигей-апогей орбиты Луны (NASA Moon Fact Sheet)"
-    note: "Грубая проверка, что эфемериды загружены и считаются"
+    source: "Perigee-to-apogee distance range of the lunar orbit (NASA Moon Fact Sheet)"
+    note: "A rough check that the ephemerides are loaded and computed"
   numba_probe_length:
     value: 1000
     unit: count
-    source: "произвольный размер тестового массива"
+    source: "arbitrary size of the test array"
 
 inventory_checks:
   report_name: inventory_report.md
@@ -653,7 +653,7 @@ inventory_checks:
   bounds_tolerance_pixels:
     value: 0.01
     unit: pixel
-    source: "допуск сверки привязки GDAL с метками"
+    source: "tolerance for the GDAL georeference check against the labels"
   expected_bounds:
     - {file: data/raw/01_sldem2015/SLDEM2015_128_60S_60N_000_360_FLOAT.LBL, unit: deg, west: 0.0, north: 60.0, east: 360.0, south: -60.0}
     - {file: data/raw/13_wac_hapke/WAC_HAPKE_643NM_E350N0450.IMG, unit: deg, west: 0.0, north: 70.013158, east: 90.0, south: 0.0}
@@ -669,21 +669,21 @@ inventory_checks:
     - {file: data/raw/15_lola_albedo/LDAM_50S_1000M_FLOAT.LBL, unit: m, west: -1266000.0, north: 1266000.0, east: 1266000.0, south: -1266000.0}
   polar_orientation_check:
     sldem_file: data/raw/01_sldem2015/SLDEM2015_128_60S_60N_000_360_FLOAT.LBL
-    sldem_height_unit_to_m: {value: 1000.0, unit: m_per_km, source: "UNIT = KILOMETER в метке SLDEM"}
+    sldem_height_unit_to_m: {value: 1000.0, unit: m_per_km, source: "UNIT = KILOMETER in the SLDEM label"}
     polar_files:
       north: data/raw/02_lola_polar_dem/LDEM_60N_240M.LBL
       south: data/raw/02_lola_polar_dem/LDEM_60S_240M.LBL
-    polar_scale_m_per_dn: {value: 0.5, unit: m_per_dn, source: "SCALING_FACTOR в метке LDEM"}
-    sample_latitude_deg: {value: 55.0, unit: deg, source: "внутри перекрытия: SLDEM до 60, LDEM до 48.5 по углам квадрата"}
-    sample_longitudes_deg: {value: [45.0, 135.0, 225.0, 315.0], unit: deg, source: "диагонали квадрата LDEM, где покрытие доходит до 48.5"}
-    neighbourhood_half_width_px: {value: 20, unit: pixel, source: "окно сравнения вокруг точки"}
-    max_median_abs_difference_m: {value: 150.0, unit: m, source: "порог согласия двух DEM на 240 m; неверная ориентация даёт километры"}
+    polar_scale_m_per_dn: {value: 0.5, unit: m_per_dn, source: "SCALING_FACTOR in the LDEM label"}
+    sample_latitude_deg: {value: 55.0, unit: deg, source: "inside the overlap: SLDEM up to 60, LDEM down to 48.5 at the corners of the square"}
+    sample_longitudes_deg: {value: [45.0, 135.0, 225.0, 315.0], unit: deg, source: "diagonals of the LDEM square, where coverage reaches 48.5"}
+    neighbourhood_half_width_px: {value: 20, unit: pixel, source: "comparison window around the point"}
+    max_median_abs_difference_m: {value: 150.0, unit: m, source: "agreement threshold of the two DEMs at 240 m; a wrong orientation gives kilometres"}
 
 harmonized_products:
   elevation_m:
     unit: m
     grids: [equirectangular, north_polar, south_polar]
-    scale_source: "метки: SLDEM в km (x1000), LDEM DN x 0.5 m"
+    scale_source: "labels: SLDEM in km (x1000), LDEM DN x 0.5 m"
     sources:
       - {file: data/raw/01_sldem2015/SLDEM2015_128_60S_60N_000_360_FLOAT.LBL, scale: 1000.0, offset: 0.0, grids: [equirectangular, north_polar, south_polar]}
       - {file: data/raw/02_lola_polar_dem/LDEM_60N_240M.LBL, scale: 0.5, offset: 0.0, grids: [equirectangular, north_polar]}
@@ -696,8 +696,8 @@ harmonized_products:
     valid_max:
       value: 20.0
       unit: wt_percent
-      source: "консервативный порог отсечения артефактов (p99 тайлов 7.8-9.3, выбросы до 4e4)"
-      note: "ПРЕДВАРИТЕЛЬНО, D-007: сверить с распределением в Sato et al. 2017"
+      source: "conservative threshold for clipping artefacts (tile p99 is 7.8-9.3, outliers up to 4e4)"
+      note: "PRELIMINARY, D-007: check against the distribution in Sato et al. 2017"
   reflectance_643nm:
     unit: dimensionless
     grids: [equirectangular, north_polar, south_polar]
@@ -706,19 +706,19 @@ harmonized_products:
     valid_min_exclusive:
       value: 0.0
       unit: dimensionless
-      source: "нули и отрицательные в мозаике - артефакты (десятки на тайл)"
+      source: "zeros and negative values in the mosaic are artefacts (tens per tile)"
   feo_wt_pct:
     unit: wt_percent
     grids: [equirectangular]
     sources:
       - {file: data/raw/04_kaguya/Lunar_Kaguya_MIMap_MineralDeconv_FeOWeightPercent_50N50S.tif, scale: 1.0, offset: 0.0}
     clip_negative_to_zero: true
-    clip_note: "минимум -0.399 стабилен по всем широтам - нижняя граница алгоритма для анортозита, трактуем как 0; ПРЕДВАРИТЕЛЬНО, D-007"
+    clip_note: "the minimum of -0.399 is stable at all latitudes - the lower bound of the algorithm for anorthosite, treated as 0; PRELIMINARY, D-007"
     valid_max:
       value: 30.0
       unit: wt_percent
-      source: "консервативный порог: лунные породы и стёкла не превышают ~25 вес.% FeO"
-      note: "ПРЕДВАРИТЕЛЬНО, D-007: сверить с Lemelin et al. 2016"
+      source: "conservative threshold: lunar rocks and glasses do not exceed ~25 wt.% FeO"
+      note: "PRELIMINARY, D-007: check against Lemelin et al. 2016"
   omat:
     unit: dimensionless
     grids: [equirectangular]
@@ -727,12 +727,12 @@ harmonized_products:
     valid_min_exclusive:
       value: 0.0
       unit: dimensionless
-      source: "точные нули OMAT (0.5-4% пикселей) - заполнитель, а не измерение"
+      source: "exact OMAT zeros (0.5-4% of pixels) are filler, not a measurement"
     valid_max:
       value: 1.0
       unit: dimensionless
-      source: "OMAT по Lucey et al. 2000 лежит в пределах ~0-0.5; >1 - артефакты"
-      note: "ПРЕДВАРИТЕЛЬНО, D-007"
+      source: "OMAT after Lucey et al. 2000 lies within ~0-0.5; >1 are artefacts"
+      note: "PRELIMINARY, D-007"
   tbol_midnight_k:
     unit: K
     grids: [equirectangular, north_polar, south_polar]
@@ -746,11 +746,11 @@ harmonized_products:
     valid_max:
       value: 1.0
       unit: fraction
-      source: "доля площади не больше 1"
+      source: "an area fraction cannot exceed 1"
   psr_fraction:
     unit: fraction
     grids: [north_polar, south_polar]
-    note: "среднее флага 0/1 по ячейке = доля площади ячейки в вечной тени"
+    note: "cell mean of the 0/1 flag = fraction of the cell area in permanent shadow"
     sources:
       - {file: data/raw/06_lola_illumination/LPSR_65N_240M_201608.LBL, scale: 0.000025, offset: 0.5, grids: [north_polar]}
       - {file: data/raw/06_lola_illumination/LPSR_65S_240M_201608.LBL, scale: 0.000025, offset: 0.5, grids: [south_polar]}
@@ -764,7 +764,7 @@ harmonized_products:
     unit: fraction
     grids: [north_polar, south_polar]
     resampling: max
-    note: "максимум по ячейке: станция ставится на пик освещённости меньше ячейки (DECISIONS D-021)"
+    note: "cell maximum: a station is placed on an illumination peak smaller than the cell (DECISIONS D-021)"
     sources:
       - {file: data/raw/06_lola_illumination/AVGVISIB_65N_240M_201608.LBL, scale: 0.00004, offset: 0.0, grids: [north_polar]}
       - {file: data/raw/06_lola_illumination/AVGVISIB_65S_240M_201608.LBL, scale: 0.00004, offset: 0.0, grids: [south_polar]}
@@ -785,15 +785,15 @@ diviner_prp_products:
   ice_stability_temperature_k:
     value: 110.0
     unit: K
-    source: "Paige D.A. et al. 2010, Science 330, 479: лёд устойчив к сублимации при Tmax ниже ~110 K"
+    source: "Paige D.A. et al. 2010, Science 330, 479: ice is stable against sublimation at Tmax below ~110 K"
     doi: "10.1126/science.1187726"
     doi_status: memory_unverified
   outputs: [prp_tmax_mean_k, prp_cold_trap_fraction, prp_ice_stable_fraction]
   minimum_cell_size_m:
     value: 900.0
     unit: m
-    source: "плотность сетки PRP: 2.88 млн треугольников на полярную шапку, ~0.13 km2 на треугольник (по 16 ppd: ~28 треугольников на ячейку 1.9 km)"
-    note: "треугольники собираются в ячейки не мельче этого размера (целое число ячеек рабочей сетки), затем копируются на рабочую сетку; на 16 ppd - одна ячейка (без изменений), на 64 ppd - 2x2 (948 m, ~7 треугольников), чтобы не было пустых ячеек"
+    source: "density of the PRP mesh: 2.88 million triangles per polar cap, ~0.13 km2 per triangle (at 16 ppd: ~28 triangles per 1.9 km cell)"
+    note: "triangles are collected into cells no smaller than this size (a whole number of working-grid cells) and then copied to the working grid; one cell at 16 ppd (no change), 2x2 at 64 ppd (948 m, ~7 triangles), so that no cell stays empty"
 
 vector_products:
   pits:
@@ -841,4 +841,4 @@ vector_products:
     member: user-features3.shp.shp
     longitude_domain: "-180..180"
     keep_fields: [label]
-  body_radius_tolerance_m: {value: 1.0, unit: m, source: "проверка, что .prj описывает сферу 1737400 m"}
+  body_radius_tolerance_m: {value: 1.0, unit: m, source: "check that the .prj describes a 1737400 m sphere"}

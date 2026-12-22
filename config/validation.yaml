@@ -1,42 +1,42 @@
 schema_version: 1
-note: "Эталоны для сверки мест модели с независимыми исследованиями (стадия 09_validation, D-027). Значения точек - из открытых справочников; производные эталоны вычисляются по векторным слоям проекта."
+note: "Reference places for comparing model sites with independent studies (stage 09_validation, D-027). Point values come from open gazetteers; derived references are computed from the project's vector layers."
 
 point_references:
   malapert_crater:
     label: "Malapert crater (Artemis III: Malapert Massif region)"
-    latitude_deg: {value: -84.90, unit: deg, source: "IAU/USGS Gazetteer of Planetary Nomenclature; найдено веб-поиском в чате 1 (qa/prototype/09_validation.md)"}
-    longitude_deg: {value: 12.90, unit: deg, source: "то же"}
+    latitude_deg: {value: -84.90, unit: deg, source: "IAU/USGS Gazetteer of Planetary Nomenclature; found by web search during development, step 1 (qa/prototype/09_validation.md)"}
+    longitude_deg: {value: 12.90, unit: deg, source: "same"}
   mons_malapert_centre:
     label: "Mons Malapert centre (USGS)"
-    latitude_deg: {value: -85.98, unit: deg, source: "IAU/USGS Gazetteer of Planetary Nomenclature; найдено веб-поиском в чате 1"}
-    longitude_deg: {value: -1.67, unit: deg, source: "то же"}
+    latitude_deg: {value: -85.98, unit: deg, source: "IAU/USGS Gazetteer of Planetary Nomenclature; found by web search during development, step 1"}
+    longitude_deg: {value: -1.67, unit: deg, source: "same"}
   mons_mouton:
     label: "Mons Mouton (Artemis III candidate)"
-    latitude_deg: {value: -84.60, unit: deg, source: "IAU/USGS Gazetteer of Planetary Nomenclature; найдено веб-поиском в чате 1"}
-    longitude_deg: {value: 31.00, unit: deg, source: "то же"}
+    latitude_deg: {value: -84.60, unit: deg, source: "IAU/USGS Gazetteer of Planetary Nomenclature; found by web search during development, step 1"}
+    longitude_deg: {value: 31.00, unit: deg, source: "same"}
 
 pit_references:
   marius_hills_pit:
     label: "Marius Hills pit (LROC pit atlas)"
     name: "Marius Hills Pit"
-    source: "векторный слой pits (data/raw/10_lroc_pits)"
+    source: "vector layer pits (data/raw/10_lroc_pits)"
 
 geologic_unit_references:
   marius_hills_plateau:
     label: "Marius Hills volcanic plateau (EIp, geologic map)"
     unit: EIp
-    latitude_max_deg: {value: 20.0, unit: deg, source: "единица EIp объединяет Холмы Мариуса и плато Аристарх (D-027); граница между ними проходит около 20 с.ш."}
+    latitude_max_deg: {value: 20.0, unit: deg, source: "unit EIp joins the Marius Hills and the Aristarchus plateau (D-027); the boundary between them runs near 20 N"}
   aristarchus_plateau:
     label: "Aristarchus plateau (EIp 20-35N, geologic map)"
     unit: EIp
-    latitude_min_deg: {value: 20.0, unit: deg, source: "то же"}
-    latitude_max_deg: {value: 35.0, unit: deg, source: "по самой геологической карте: полигоны EIp плато лежат в 21.8-30.7 с.ш., отдельный комплекс Mons Rümker (центр ~40.6 с.ш.) исключается"}
+    latitude_min_deg: {value: 20.0, unit: deg, source: "same"}
+    latitude_max_deg: {value: 35.0, unit: deg, source: "from the geologic map itself: the EIp polygons of the plateau lie at 21.8-30.7 N, the separate Mons Rümker complex (centre ~40.6 N) is excluded"}
 
 mare_references:
   names: ["Mare Tranquillitatis", "Oceanus Procellarum", "Mare Imbrium", "Mare Serenitatis", "Mare Crisium", "Mare Fecunditatis"]
-  source: "векторный слой mare_boundaries (LROC, поле MARE_NAME)"
+  source: "vector layer mare_boundaries (LROC, field MARE_NAME)"
   resource_types_reported: [helium3_field, ilmenite_plant]
 
 prototype_comparison:
   profile: prototype
-  note: "радиусы совпадения берутся из scenario.yaml: sensitivity.match_radius_km (тот же тип) и sensitivity.regional_match_radius_km (любой тип)"
+  note: "match radii are taken from scenario.yaml: sensitivity.match_radius_km (same type) and sensitivity.regional_match_radius_km (any type)"

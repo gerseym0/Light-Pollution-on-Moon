@@ -1,197 +1,197 @@
 schema_version: 1
-note: "Рендер серпа Луны с пепельным светом и огнями модели (стадия 07_render). Каждое число - value/unit/source; категории в note: ИЗМЕРЕНО / МОДЕЛЬ / ГИПОТЕЗА / ХУДОЖЕСТВЕННОЕ РЕШЕНИЕ."
+note: "Render of the lunar crescent with earthshine and the model lights (stage 07_render). Every number is value/unit/source; categories in note: MEASURED / MODEL / HYPOTHESIS / ARTISTIC CHOICE."
 
 profiles:
   prototype:
-    disk_diameter_px: {value: 1024, unit: px, source: "этап 6: прототип рендера (решение пользователя)"}
-    frame_size_px: {value: 1152, unit: px, source: "отношение кадра к диску 9216 / 8192 = 1.125 (промпт)"}
-    supersampling: {value: 2, unit: factor, source: "лучей на пиксель по каждой оси; сглаживание края диска и терминатора"}
+    disk_diameter_px: {value: 1024, unit: px, source: "step 6: render prototype (author's decision)"}
+    frame_size_px: {value: 1152, unit: px, source: "frame to disk ratio 9216 / 8192 = 1.125 (project brief)"}
+    supersampling: {value: 2, unit: factor, source: "rays per pixel along each axis; antialiasing of the disk edge and the terminator"}
   full:
-    disk_diameter_px: {value: 8192, unit: px, source: "промпт: диаметр диска 8192 px"}
-    frame_size_px: {value: 9216, unit: px, source: "промпт: кадр ~9216 px"}
-    supersampling: {value: 2, unit: factor, source: "2x2 луча на пиксель (D-059): пиксель 424 m близок к шагу текстур 474 m только в центре диска; в серпе у края поверхность сжата (cos e 0.16-0.56), вдоль радиуса пиксель 0.8-2.7 km - без сглаживания зубцы и мерцание деталей"}
+    disk_diameter_px: {value: 8192, unit: px, source: "project brief: disk diameter 8192 px"}
+    frame_size_px: {value: 9216, unit: px, source: "project brief: frame ~9216 px"}
+    supersampling: {value: 2, unit: factor, source: "2x2 rays per pixel (D-059): a 424 m pixel is close to the 474 m texture step only at the disk centre; in the crescent near the limb the surface is foreshortened (cos e 0.16-0.56), a pixel spans 0.8-2.7 km along the radius - without antialiasing there are jagged edges and flickering detail"}
 light_source_profile: full
 
 geometry:
-  earth_moon_distance_km: {value: 384983.0, unit: km, source: "среднее расстояние центр-центр по SPICE (de440s.bsp, MOON_ME) за 2040-2058, шаг 1 сут; рассчитано в чате 2", note: "МОДЕЛЬ (эфемериды)"}
-  sub_observer_latitude_deg: {value: -5.0, unit: deg, source: "SPICE 2040-2058: широта подземной точки от -6.86 до +6.87 град; при фазе серпа ~20 % значения <= -5 град встречаются в 23 % случаев", note: "ХУДОЖЕСТВЕННОЕ РЕШЕНИЕ в физических пределах: южный полюс с первыми базами повёрнут к Земле"}
-  sub_observer_longitude_deg: {value: 0.0, unit: deg, source: "средняя либрация по долготе (пределы по SPICE: -8.04..+8.07 град)"}
-  illuminated_fraction: {value: 0.12, unit: fraction, source: "решение пользователя (D-039): тоньше серп, больше ночной стороны; было 0.20 по промпту; фазовый угол g = arccos(2k - 1)"}
-  subsolar_latitude_deg: {value: 0.0, unit: deg, source: "SPICE 2040-2058: пределы -1.59..+1.59 град; 0 - середина"}
-  bright_limb_side: {value: right, unit: side, source: "растущий серп для наблюдателя северного полушария при севере вверху", note: "ХУДОЖЕСТВЕННОЕ РЕШЕНИЕ (ориентация кадра)"}
+  earth_moon_distance_km: {value: 384983.0, unit: km, source: "mean centre-to-centre distance from SPICE (de440s.bsp, MOON_ME) for 2040-2058, step 1 day; computed during development, step 2", note: "MODEL (ephemerides)"}
+  sub_observer_latitude_deg: {value: -5.0, unit: deg, source: "SPICE 2040-2058: sub-Earth latitude from -6.86 to +6.87 deg; at a crescent phase of ~20 % values <= -5 deg occur in 23 % of cases", note: "ARTISTIC CHOICE within physical limits: the south pole with the first bases is turned towards Earth"}
+  sub_observer_longitude_deg: {value: 0.0, unit: deg, source: "mean libration in longitude (SPICE limits: -8.04..+8.07 deg)"}
+  illuminated_fraction: {value: 0.12, unit: fraction, source: "author's decision (D-039): thinner crescent, more night side; it was 0.20 in the project brief; phase angle g = arccos(2k - 1)"}
+  subsolar_latitude_deg: {value: 0.0, unit: deg, source: "SPICE 2040-2058: limits -1.59..+1.59 deg; 0 is the middle"}
+  bright_limb_side: {value: right, unit: side, source: "waxing crescent for a northern-hemisphere observer with north up", note: "ARTISTIC CHOICE (frame orientation)"}
 
 views:
-  note: "Кадры одной сцены (D-073): вид задаёт папку, поправки к geometry и баланс белого Луны; огни и их отображение у всех видов общие"
-  active: {value: [phase_10, phase_40], unit: name, source: "решение пользователя (D-073): два кадра по очереди"}
+  note: "Frames of one scene (D-073): a view sets the folder, geometry overrides and the Moon white balance; the lights and the way they are displayed are shared by all views"
+  active: {value: [phase_10, phase_40], unit: name, source: "author's decision (D-073): two frames one after another"}
   phase_10:
-    note: "серп чуть больше 10 % вечером в Киеве (D-077): юг повёрнут к Земле, как в версиях 6-7, плюс запад - видно больше ночной стороны с огнями; север Луны вверху"
-    directory: {value: phase_10, unit: path, source: "решение пользователя (D-073): кадр data/out/<сетка>/phase_10, отчёт и листы qa/<сетка>/phase_10"}
-    moon_white_balance: {value: sun, unit: name, source: "как версия 6: белое - Солнце, Луна желтоватая (на 0.25 mag краснее Солнца по B-V, Thejll et al. 2014)"}
-    date: {value: "2160-03-11 16:41 UTC (18:41 по Киеву, UTC+2; 16:47:43 TDB)", unit: time, source: "наблюдатель в Киеве (50.45 N, 30.52 E, 179 m), вечер: Солнце на 8 град под горизонтом; SPICE de440.bsp + moon_pa_de440_200625.bpc (кадр MOON_PA); положение Киева - эллипсоид WGS84, звёздное время IAU 1982 и прецессия IAU 1976 (Lieske 1977), dT = 354 s по многочлену Espenak & Meeus для 2150+ (-20 + 32 u^2) - местное время точно до нескольких минут; проверка 20.12.2026 17:00 по Киеву: Солнце -8.9 град, Луна 84 %. Среди 27 вечеров 2158-2166 гг. с растущей Луной 10.5-13 % выше 8 град - ближайший к либрации -4 N, -6 E (юг к Земле, запад), отличие 0.99 град; Луна на высоте 29.7 град"}
+    note: "crescent slightly over 10 % in the evening in Kyiv (D-077): the south is turned towards Earth as in versions 6-7, plus the west - more of the night side with lights is visible; lunar north is up"
+    directory: {value: phase_10, unit: path, source: "author's decision (D-073): frame data/out/<grid>/phase_10, report and sheets qa/<grid>/phase_10"}
+    moon_white_balance: {value: sun, unit: name, source: "as in version 6: white is the Sun, the Moon is yellowish (0.25 mag redder than the Sun in B-V, Thejll et al. 2014)"}
+    date: {value: "2160-03-11 16:41 UTC (18:41 in Kyiv, UTC+2; 16:47:43 TDB)", unit: time, source: "observer in Kyiv (50.45 N, 30.52 E, 179 m), evening: the Sun is 8 deg below the horizon; SPICE de440.bsp + moon_pa_de440_200625.bpc (frame MOON_PA); position of Kyiv - WGS84 ellipsoid, IAU 1982 sidereal time and IAU 1976 precession (Lieske 1977), dT = 354 s from the Espenak & Meeus polynomial for 2150+ (-20 + 32 u^2) - local time is accurate to a few minutes; check for 2026-12-20 17:00 Kyiv time: Sun -8.9 deg, Moon 84 %. Out of 27 evenings in 2158-2166 with a waxing Moon of 10.5-13 % above 8 deg this is the closest to a libration of -4 N, -6 E (south towards Earth, west), difference 0.99 deg; the Moon is 29.7 deg high"}
     geometry:
-      illuminated_fraction: {value: 0.122, unit: fraction, source: "момент views.phase_10.date, с места наблюдателя (из центра Земли 0.126)", note: "МОДЕЛЬ (эфемериды)"}
-      sub_observer_latitude_deg: {value: -4.90, unit: deg, source: "момент views.phase_10.date, с места наблюдателя (из центра Земли -5.29)", note: "МОДЕЛЬ (эфемериды); выбор момента - ХУДОЖЕСТВЕННОЕ РЕШЕНИЕ"}
-      sub_observer_longitude_deg: {value: -6.41, unit: deg, source: "момент views.phase_10.date, с места наблюдателя (из центра Земли -5.69)", note: "МОДЕЛЬ (эфемериды)"}
-      subsolar_latitude_deg: {value: 1.51, unit: deg, source: "момент views.phase_10.date (подсолнечная точка 132.8 E)", note: "МОДЕЛЬ (эфемериды)"}
-      earth_moon_distance_km: {value: 383834.0, unit: km, source: "момент views.phase_10.date, от наблюдателя в Киеве до центра Луны", note: "МОДЕЛЬ (эфемериды)"}
+      illuminated_fraction: {value: 0.122, unit: fraction, source: "moment views.phase_10.date, from the observer's position (0.126 from the Earth's centre)", note: "MODEL (ephemerides)"}
+      sub_observer_latitude_deg: {value: -4.90, unit: deg, source: "moment views.phase_10.date, from the observer's position (-5.29 from the Earth's centre)", note: "MODEL (ephemerides); the choice of the moment is an ARTISTIC CHOICE"}
+      sub_observer_longitude_deg: {value: -6.41, unit: deg, source: "moment views.phase_10.date, from the observer's position (-5.69 from the Earth's centre)", note: "MODEL (ephemerides)"}
+      subsolar_latitude_deg: {value: 1.51, unit: deg, source: "moment views.phase_10.date (subsolar point 132.8 E)", note: "MODEL (ephemerides)"}
+      earth_moon_distance_km: {value: 383834.0, unit: km, source: "moment views.phase_10.date, from the observer in Kyiv to the centre of the Moon", note: "MODEL (ephemerides)"}
   phase_40:
-    note: "фаза чуть меньше 40 % вечером в Киеве (D-077), либрация как в версии 7 (север к Земле и запад); север Луны вверху"
-    directory: {value: phase_40, unit: path, source: "решение пользователя (D-073): кадр data/out/<сетка>/phase_40, отчёт и листы qa/<сетка>/phase_40"}
-    moon_white_balance: {value: moon, unit: name, source: "решение пользователя (D-073): как в любительских астрофото - медианный цвет освещённой Луны принят нейтральным (баланс по Луне, а не по Солнцу), затем та же насыщенность минералов (display.mineral_saturation_factors); моря, богатые титаном, выходят синими, материк и бедные титаном моря - рыжими; огни не перебалансируются", note: "ХУДОЖЕСТВЕННОЕ РЕШЕНИЕ"}
-    date: {value: "2161-04-02 17:18 UTC (19:18 по Киеву, UTC+2; 17:24:24 TDB)", unit: time, source: "наблюдатель в Киеве (50.45 N, 30.52 E, 179 m), вечер: Солнце на 8 град под горизонтом; SPICE de440.bsp + moon_pa_de440_200625.bpc (кадр MOON_PA); положение Киева - эллипсоид WGS84, звёздное время IAU 1982 и прецессия IAU 1976 (Lieske 1977), dT = 354 s по многочлену Espenak & Meeus для 2150+ (-20 + 32 u^2) - местное время точно до нескольких минут; проверка 20.12.2026 17:00 по Киеву: Солнце -8.9 град, Луна 84 %. Среди 29 вечеров 2158-2166 гг. с растущей Луной 36-39.5 % выше 15 град - один из ближайших к либрации версии 7 (+5.15 N, -7.54 E), отличие 1.72 град, при фазе 39.4 % (ближе всего 2163-06-08: 0.94 град, но фаза 37.6 % и Луна низко, 22 град); Луна на высоте 51.7 град"}
+    note: "phase slightly under 40 % in the evening in Kyiv (D-077), libration as in version 7 (north towards Earth and west); lunar north is up"
+    directory: {value: phase_40, unit: path, source: "author's decision (D-073): frame data/out/<grid>/phase_40, report and sheets qa/<grid>/phase_40"}
+    moon_white_balance: {value: moon, unit: name, source: "author's decision (D-073): as in amateur astrophotography - the median colour of the sunlit Moon is taken as neutral (balance on the Moon, not on the Sun), then the same mineral saturation (display.mineral_saturation_factors); titanium-rich maria turn blue, highlands and titanium-poor maria turn orange; the lights are not rebalanced", note: "ARTISTIC CHOICE"}
+    date: {value: "2161-04-02 17:18 UTC (19:18 in Kyiv, UTC+2; 17:24:24 TDB)", unit: time, source: "observer in Kyiv (50.45 N, 30.52 E, 179 m), evening: the Sun is 8 deg below the horizon; SPICE de440.bsp + moon_pa_de440_200625.bpc (frame MOON_PA); position of Kyiv - WGS84 ellipsoid, IAU 1982 sidereal time and IAU 1976 precession (Lieske 1977), dT = 354 s from the Espenak & Meeus polynomial for 2150+ (-20 + 32 u^2) - local time is accurate to a few minutes; check for 2026-12-20 17:00 Kyiv time: Sun -8.9 deg, Moon 84 %. Out of 29 evenings in 2158-2166 with a waxing Moon of 36-39.5 % above 15 deg this is one of the closest to the libration of version 7 (+5.15 N, -7.54 E), difference 1.72 deg, at a phase of 39.4 % (the closest is 2163-06-08: 0.94 deg, but the phase is 37.6 % and the Moon is low, 22 deg); the Moon is 51.7 deg high"}
     geometry:
-      illuminated_fraction: {value: 0.394, unit: fraction, source: "момент views.phase_40.date, с места наблюдателя (из центра Земли 0.396)", note: "МОДЕЛЬ (эфемериды)"}
-      sub_observer_latitude_deg: {value: 3.43, unit: deg, source: "момент views.phase_40.date, с места наблюдателя (из центра Земли 2.93)", note: "МОДЕЛЬ (эфемериды); выбор момента - ХУДОЖЕСТВЕННОЕ РЕШЕНИЕ"}
-      sub_observer_longitude_deg: {value: -7.62, unit: deg, source: "момент views.phase_40.date, с места наблюдателя (из центра Земли -7.30)", note: "МОДЕЛЬ (эфемериды)"}
-      subsolar_latitude_deg: {value: 1.24, unit: deg, source: "момент views.phase_40.date (подсолнечная точка 94.8 E)", note: "МОДЕЛЬ (эфемериды)"}
-      earth_moon_distance_km: {value: 377246.0, unit: km, source: "момент views.phase_40.date, от наблюдателя в Киеве до центра Луны", note: "МОДЕЛЬ (эфемериды)"}
+      illuminated_fraction: {value: 0.394, unit: fraction, source: "moment views.phase_40.date, from the observer's position (0.396 from the Earth's centre)", note: "MODEL (ephemerides)"}
+      sub_observer_latitude_deg: {value: 3.43, unit: deg, source: "moment views.phase_40.date, from the observer's position (2.93 from the Earth's centre)", note: "MODEL (ephemerides); the choice of the moment is an ARTISTIC CHOICE"}
+      sub_observer_longitude_deg: {value: -7.62, unit: deg, source: "moment views.phase_40.date, from the observer's position (-7.30 from the Earth's centre)", note: "MODEL (ephemerides)"}
+      subsolar_latitude_deg: {value: 1.24, unit: deg, source: "moment views.phase_40.date (subsolar point 94.8 E)", note: "MODEL (ephemerides)"}
+      earth_moon_distance_km: {value: 377246.0, unit: km, source: "moment views.phase_40.date, from the observer in Kyiv to the centre of the Moon", note: "MODEL (ephemerides)"}
 
 sun:
-  luminous_solar_constant_lx: {value: 133800.0, unit: lx, source: "Darula, Kittler, Gueymard 2005, Solar Energy 79, 559-565 (среднегодовое 133.8 klx по цитированию Kittler & Darula)", doi: "10.1016/j.solener.2005.01.004", doi_status: search}
-  effective_temperature_k: {value: 5772.0, unit: K, source: "IAU 2015 Resolution B3: номинальная эффективная температура Солнца", doi_status: memory_unverified}
-  radius_km: {value: 695700.0, unit: km, source: "IAU 2015 Resolution B3: номинальный радиус Солнца", doi_status: memory_unverified}
+  luminous_solar_constant_lx: {value: 133800.0, unit: lx, source: "Darula, Kittler, Gueymard 2005, Solar Energy 79, 559-565 (annual mean 133.8 klx as cited by Kittler & Darula)", doi: "10.1016/j.solener.2005.01.004", doi_status: search}
+  effective_temperature_k: {value: 5772.0, unit: K, source: "IAU 2015 Resolution B3: nominal solar effective temperature", doi_status: memory_unverified}
+  radius_km: {value: 695700.0, unit: km, source: "IAU 2015 Resolution B3: nominal solar radius", doi_status: memory_unverified}
   astronomical_unit_km: {value: 149597870.7, unit: km, source: "IAU 2012 Resolution B2", doi_status: memory_unverified}
 
 earthshine:
-  earth_radius_km: {value: 6371.0, unit: km, source: "средний (объёмный) радиус Земли, NASA Earth Fact Sheet", doi_status: memory_unverified}
+  earth_radius_km: {value: 6371.0, unit: km, source: "mean (volumetric) radius of the Earth, NASA Earth Fact Sheet", doi_status: memory_unverified}
   earth_geometric_albedo_by_band:
     value: {643: 0.167, 566: 0.176, 415: 0.229}
     unit: dimensionless
-    source: "De Cock et al. 2022, AJ, Table 3, набор E1 (фазовый угол Земли 57.7 град), полосы EPOXI 650/550/450 nm, модель ламбертовской сферы"
+    source: "De Cock et al. 2022, AJ, Table 3, set E1 (Earth phase angle 57.7 deg), EPOXI bands 650/550/450 nm, Lambert sphere model"
     doi: "10.3847/1538-3881/ac3234"
     doi_status: search
-    note: "МОДЕЛЬ: полосы WAC 643/566/415 nm сопоставлены ближайшим полосам EPOXI 650/550/450 nm; та же модель Ламберта применяется при фазе Земли ~53 град, близкой к фазе наблюдений"
-  cross_check: "Glenar et al. 2019 (arXiv:1904.00236): отражённый солнечный свет Земли у Луны при нулевой фазе 60-75 mW/m2 (~5e-5 солнечной); с законом Ламберта при фазе Земли 53 град это ~3.4e-5, De Cock E1 на 550 nm даёт ~3.3e-5"
-  phase_angle_deg: {value: 0.5, unit: deg, source: "угловой радиус Земли с Луны asin(6371/384983) = 0.95 град; свет приходит с освещённой части диска Земли, наблюдатель внутри него", note: "МОДЕЛЬ (оценка): фазовый угол отражения пепельного света к наблюдателю на Земле"}
-  luminous_efficacy_note: "световая эффективность света Земли принята равной солнечной (спектр Земли - отражённый солнечный, голубее); ГИПОТЕЗА"
+    note: "MODEL: WAC bands 643/566/415 nm are matched to the nearest EPOXI bands 650/550/450 nm; the same Lambert model is used at an Earth phase of ~53 deg, close to the phase of the observations"
+  cross_check: "Glenar et al. 2019 (arXiv:1904.00236): sunlight reflected by the Earth at the Moon at zero phase is 60-75 mW/m2 (~5e-5 of solar); with the Lambert law at an Earth phase of 53 deg this is ~3.4e-5, De Cock E1 at 550 nm gives ~3.3e-5"
+  phase_angle_deg: {value: 0.5, unit: deg, source: "angular radius of the Earth from the Moon asin(6371/384983) = 0.95 deg; the light comes from the sunlit part of the Earth's disk and the observer is inside it", note: "MODEL (estimate): phase angle of earthshine reflected towards an observer on Earth"}
+  luminous_efficacy_note: "the luminous efficacy of earthlight is taken equal to that of sunlight (the Earth's spectrum is reflected sunlight, bluer); HYPOTHESIS"
 
 photometry:
   parameter_map: data/raw/14_hapke_params/WAC_HAPKEPARAMMAP_7BAND.IMG
-  parameter_map_bands_per_wavelength: {value: 9, unit: count, source: "README: 9 параметров (w, b, c, Bc0, hc, Bs0, hs, theta, phi) на каждый из 7 каналов WAC"}
-  wavelength_index: {value: {643: 5, 566: 3, 415: 2}, unit: index, source: "README: каналы 321, 360, 415, 566, 604, 643, 689 nm по возрастанию"}
-  parameter_index: {value: {w: 0, b: 1, c: 2, Bs0: 5, hs: 6, theta_deg: 7}, unit: index, source: "README: порядок параметров; Bc0 = 0 (CBOE выключен), phi = 0 -> K = 1"}
-  map_west_longitude_deg: {value: 0.0, unit: deg, source: "README: карты 0-360E, 70N-70S, шаг 1 град"}
+  parameter_map_bands_per_wavelength: {value: 9, unit: count, source: "README: 9 parameters (w, b, c, Bc0, hc, Bs0, hs, theta, phi) for each of the 7 WAC bands"}
+  wavelength_index: {value: {643: 5, 566: 3, 415: 2}, unit: index, source: "README: bands 321, 360, 415, 566, 604, 643, 689 nm in ascending order"}
+  parameter_index: {value: {w: 0, b: 1, c: 2, Bs0: 5, hs: 6, theta_deg: 7}, unit: index, source: "README: parameter order; Bc0 = 0 (CBOE off), phi = 0 -> K = 1"}
+  map_west_longitude_deg: {value: 0.0, unit: deg, source: "README: maps 0-360E, 70N-70S, step 1 deg"}
   map_north_latitude_deg: {value: 70.0, unit: deg, source: "README"}
   map_cell_deg: {value: 1.0, unit: deg, source: "README"}
-  standard_incidence_deg: {value: 60.0, unit: deg, source: "README/RDRSIS: нормировка к i = g = 60, e = 0"}
+  standard_incidence_deg: {value: 60.0, unit: deg, source: "README/RDRSIS: normalised to i = g = 60, e = 0"}
   standard_emission_deg: {value: 0.0, unit: deg, source: "README/RDRSIS"}
   standard_phase_deg: {value: 60.0, unit: deg, source: "README/RDRSIS"}
-  model: "I/F = (w/4) mu0e/(mu0e+mue) [p(g)(1 + Bs0/(1 + tan(g/2)/hs)) + H(mu0e)H(mue) - 1] S(i,e,psi); p - двухлепестковая HG; H - приближение Hapke 2002; S, mu0e, mue - Hapke 1984"
-  references: "Sato et al. 2014, JGR Planets 119, 1775 (doi 10.1002/2013JE004580, по метке); Hapke 2012 (книга); формулы - как в Remote Sensing 2020, 12, 3676 (doi 10.3390/rs12223676, search); шероховатость - Hapke 1984, Icarus 59, 41 (memory_unverified)"
-  minimum_opposition_width: {value: 1.0e-6, unit: rad, source: "в части тайлов hs = 0 (граница подгонки): узкий пик -> B_S = 0 вне нулевой фазы"}
-  opposition_width_fit_bounds: {value: [0.0, 0.2], unit: rad, source: "пределы hs в картах (layers.yaml observed_643nm: hs 0.0-0.2) - границы подгонки; на них оппозиционный эффект не определён"}
-  minimum_reliable_tiles_per_row: {value: 30, unit: count, source: "медиана по широте считается, если в строке >= 30 надёжных тайлов из 360"}
-  polar_reference_latitude_deg: {value: [60.0, 70.0], unit: deg, source: "пояс, по медианам которого заданы параметры полярных шапок (выше 70 град карт нет)"}
-  polar_cap_blend_latitude_deg: {value: [66.0, 70.0], unit: deg, source: "плавный переход от тайловых параметров к параметрам шапки; ХУДОЖЕСТВЕННОЕ РЕШЕНИЕ (ширина), как polar_blend_latitude_deg"}
-  high_latitude_note: "у LRO нет наблюдений высоких широт на малых фазах (Sato et al. 2014; EPSC-DPS2011-636), поэтому Bs0 и hs там не определены; для пепельного света (фаза ~0.5 град) это главные параметры (D-034)"
+  model: "I/F = (w/4) mu0e/(mu0e+mue) [p(g)(1 + Bs0/(1 + tan(g/2)/hs)) + H(mu0e)H(mue) - 1] S(i,e,psi); p - double-lobed HG; H - Hapke 2002 approximation; S, mu0e, mue - Hapke 1984"
+  references: "Sato et al. 2014, JGR Planets 119, 1775 (doi 10.1002/2013JE004580, from the label); Hapke 2012 (book); formulas as in Remote Sensing 2020, 12, 3676 (doi 10.3390/rs12223676, search); roughness - Hapke 1984, Icarus 59, 41 (memory_unverified)"
+  minimum_opposition_width: {value: 1.0e-6, unit: rad, source: "hs = 0 in some tiles (fit boundary): a narrow peak -> B_S = 0 away from zero phase"}
+  opposition_width_fit_bounds: {value: [0.0, 0.2], unit: rad, source: "limits of hs in the maps (layers.yaml observed_643nm: hs 0.0-0.2) are the fit boundaries; the opposition effect is undefined there"}
+  minimum_reliable_tiles_per_row: {value: 30, unit: count, source: "the median along a latitude is computed if the row has >= 30 reliable tiles out of 360"}
+  polar_reference_latitude_deg: {value: [60.0, 70.0], unit: deg, source: "belt whose medians set the parameters of the polar caps (there are no maps above 70 deg)"}
+  polar_cap_blend_latitude_deg: {value: [66.0, 70.0], unit: deg, source: "smooth transition from tile parameters to cap parameters; ARTISTIC CHOICE (width), as polar_blend_latitude_deg"}
+  high_latitude_note: "LRO has no observations of high latitudes at small phase angles (Sato et al. 2014; EPSC-DPS2011-636), so Bs0 and hs are undefined there; for earthshine (phase ~0.5 deg) these are the main parameters (D-034)"
 
 albedo:
-  bands_nm: {value: [643, 566, 415], unit: nm, source: "каналы R, G, B как в цветных композитах WAC (layers.yaml: rgb_mapping)"}
+  bands_nm: {value: [643, 566, 415], unit: nm, source: "bands R, G, B as in the WAC colour composites (layers.yaml: rgb_mapping)"}
   wac_products:
     643: {harmonized: reflectance_643nm}
     566: {glob: data/raw/13_wac_hapke/WAC_HAPKE_566NM_E350*.IMG}
     415: {glob: data/raw/13_wac_hapke/WAC_HAPKE_415NM_E350*.IMG}
-  wac_valid_min_exclusive: {value: 0.0, unit: dimensionless, source: "как reflectance_643nm в layers.yaml: нули и отрицательные - артефакты"}
+  wac_valid_min_exclusive: {value: 0.0, unit: dimensionless, source: "as reflectance_643nm in layers.yaml: zeros and negative values are artefacts"}
   lola_albedo_files:
     north_polar: data/raw/15_lola_albedo/LDAM_50N_1000M_FLOAT.LBL
     south_polar: data/raw/15_lola_albedo/LDAM_50S_1000M_FLOAT.LBL
-  polar_fit_latitude_deg: {value: [60.0, 70.0], unit: deg, source: "layers.yaml lola_normal_albedo.calibration_plan: регрессия LOLA 1064 nm -> WAC в зоне перекрытия (до 70 град - граница WAC)"}
-  polar_blend_latitude_deg: {value: [66.0, 70.0], unit: deg, source: "плавный переход WAC -> LOLA, чтобы не было шва на 70 град; ХУДОЖЕСТВЕННОЕ РЕШЕНИЕ (ширина)"}
-  polar_switch_latitude_deg: {value: 62.0, unit: deg, source: "выше этой широты текстуры берутся с полярных сеток (там рельеф LOLA, сетки начинаются с ~57 град)"}
-  colour_saturation: {value: 1.0, unit: factor, source: "1 = отношения полос WAC без изменений", note: "ХУДОЖЕСТВЕННОЕ РЕШЕНИЕ: перевод трёх полос в RGB - конвенция композитов WAC"}
+  polar_fit_latitude_deg: {value: [60.0, 70.0], unit: deg, source: "layers.yaml lola_normal_albedo.calibration_plan: regression LOLA 1064 nm -> WAC in the overlap zone (up to 70 deg, the WAC boundary)"}
+  polar_blend_latitude_deg: {value: [66.0, 70.0], unit: deg, source: "smooth WAC -> LOLA transition so that there is no seam at 70 deg; ARTISTIC CHOICE (width)"}
+  polar_switch_latitude_deg: {value: 62.0, unit: deg, source: "above this latitude textures are taken from the polar grids (LOLA terrain there, the grids start at ~57 deg)"}
+  colour_saturation: {value: 1.0, unit: factor, source: "1 = WAC band ratios unchanged", note: "ARTISTIC CHOICE: mapping three bands to RGB is the convention of WAC composites"}
   deshadow:
-    note: "D-077: в мозаиках WAC на высоких широтах остались тени и пустые клетки (снимки при низком Солнце); на пепельной стороне они давали чёрные точки. На юге (566 nm) клеток ниже 0.4 среднего 9x9 соседей: 0.02 % на 57-60 град, 0.07 % на 62-64, 0.15 % на 64-66, 0.43 % на 68-70 (проверка в чате)"
-    polar_ratio: {value: 0.5, unit: ratio, source: "полярные сетки: клетка WAC ниже половины предсказания по альбедо LOLA 1064 nm (активный лазер, без теней; регрессия polar_fit_latitude_deg) заменяется предсказанием; на южной полярной сетке 566 nm заменено 20 628 клеток, выбросов на 57-70 град стало 14 вместо 13 141 (проверка в чате)"}
-    local_ratio: {value: 0.4, unit: ratio, source: "сетка долгота-широта (LOLA-альбедо в ней нет): клетка ниже 0.4 среднего соседей - выброс; заменяется средним остальных соседей; проверено на синтетике"}
-    local_window_cells: {value: 9, unit: count, source: "окно 9 x 9 клеток (~4 km) - больше одиночной тени, меньше деталей альбедо"}
-    local_latitude_deg: {value: [50.0, 63.0], unit: deg, source: "|широта| от 50 град (выше выбросов почти нет) до перехода на полярные сетки 62 град с запасом на интерполяцию"}
+    note: "D-077: at high latitudes the WAC mosaics still have shadows and empty cells (images taken at a low Sun); they gave black dots on the earthshine side. In the south (566 nm) the cells below 0.4 of the mean of their 9x9 neighbours are 0.02 % at 57-60 deg, 0.07 % at 62-64, 0.15 % at 64-66, 0.43 % at 68-70 (checked during development)"
+    polar_ratio: {value: 0.5, unit: ratio, source: "polar grids: a WAC cell below half of the prediction from LOLA 1064 nm albedo (active laser, no shadows; regression polar_fit_latitude_deg) is replaced by the prediction; 20,628 cells were replaced on the south polar grid at 566 nm, outliers at 57-70 deg dropped to 14 from 13,141 (checked during development)"}
+    local_ratio: {value: 0.4, unit: ratio, source: "longitude-latitude grid (no LOLA albedo there): a cell below 0.4 of the mean of its neighbours is an outlier; it is replaced by the mean of the other neighbours; tested on synthetic data"}
+    local_window_cells: {value: 9, unit: count, source: "window of 9 x 9 cells (~4 km) - larger than a single shadow, smaller than albedo features"}
+    local_latitude_deg: {value: [50.0, 63.0], unit: deg, source: "|latitude| from 50 deg (almost no outliers closer to the equator) to the switch to the polar grids at 62 deg, with a margin for interpolation"}
 
 shadows:
-  max_distance_km: {value: 200.0, unit: km, source: "тень гребня высотой 3.5 km при высоте Солнца 1 град: 3.5 / tan(1 град) = 200 km"}
-  step_fraction_of_cell: {value: 1.0, unit: fraction, source: "шаг луча к Солнцу = шаг текстуры рельефа"}
+  max_distance_km: {value: 200.0, unit: km, source: "shadow of a 3.5 km high ridge at a solar elevation of 1 deg: 3.5 / tan(1 deg) = 200 km"}
+  step_fraction_of_cell: {value: 1.0, unit: fraction, source: "ray step towards the Sun = terrain texture step"}
 
 lights:
   footprint_kinds: []
-  daylight_rule_note: "огонь горит, пока Солнце не поднялось над гладким горизонтом места (сфера, без теней рельефа): освещение посёлка живёт по местным лунным суткам (~14.8 земных), а не по каждой тени; прежнее правило D-050 (свет в пикселе слабее пепельного) на 8192 px оставляло ~8.4 тыс. огней в мелких тенях дневной стороны; ГИПОТЕЗА (D-049, D-060)"
-  daylight_sun_elevation_deg: {value: 0.0, unit: deg, source: "огонь гаснет, когда Солнце выше этой высоты над гладким горизонтом места; 0 - ровно терминатор (D-060)"}
-  lamp_height_m: {value: 5.0, unit: m, source: "D-066: огонь скрыт, если луч от точки на этой высоте над рельефом к наблюдателю упирается в рельеф (шаг и дальность - как у теней, раздел shadows); высота светильника - ГИПОТЕЗА (мачты дорог 10 m, scenario.emission.tower_height_m)"}
-  footprint_kinds_note: "D-045: форма посёлков строится по рельефу в 06_emission (scenario.emission.footprint); здесь не размножаются"
-  footprint_light_fraction: {value: 0.9, unit: fraction, source: "доля света посёлка внутри площадки базы (диаметр scenario.sites.site_footprint_m, D-028)", note: "ГИПОТЕЗА"}
-  footprint_profile_note: "поверхностная плотность света спадает от центра экспоненциально, как плотность населения города (Clark 1951, J. R. Stat. Soc. A 114, 490; memory_unverified); ГИПОТЕЗА"
-  footprint_area_exponent: {value: 0.6667, unit: dimensionless, source: "площадь города растёт как население в степени 2/3 (Bettencourt 2013, Science 340, 1438; подтверждено на данных США 1900-2015, arXiv:2209.10852); радиус площадки ~ мощность^(1/3)", note: "ГИПОТЕЗА для лунных посёлков"}
-  footprint_reference_note: "площадка диаметром scenario.sites.site_footprint_m соответствует узлу мощностью scenario.growth.maximum_power_kw"
-  footprint_clusters: {value: 6, unit: count, source: "свет посёлка собран в несколько кварталов-сгустков с неравными долями (веса Дирихле), а не в идеальный круг: города фрактальны и комковаты", note: "ХУДОЖЕСТВЕННОЕ РЕШЕНИЕ в духе городской морфологии (D-038)"}
-  footprint_cluster_scale_fraction: {value: 0.35, unit: fraction, source: "размер сгустка относительно масштаба площадки", note: "ХУДОЖЕСТВЕННОЕ РЕШЕНИЕ"}
-  footprint_samples: {value: 256, unit: count, source: "число точечных подисточников на площадку (численный параметр)"}
-  footprint_seed_offset: {value: 7, unit: count, source: "смещение от scenario.seed для генератора размещения подисточников"}
-  colour_model: "цвет по CCT: отношение планковской яркости B(lambda, T) к солнечной B(lambda, 5772 K) на 643/566/415 nm, нормировка G = 1; спектр LED приближён чёрным телом (МОДЕЛЬ)"
+  daylight_rule_note: "a light is on until the Sun rises above the smooth horizon of the place (sphere, no terrain shadows): settlement lighting follows the local lunar day (~14.8 Earth days), not every shadow; the previous rule D-050 (light in the pixel fainter than earthshine) left ~8.4 thousand lights in small shadows of the day side at 8192 px; HYPOTHESIS (D-049, D-060)"
+  daylight_sun_elevation_deg: {value: 0.0, unit: deg, source: "a light goes off when the Sun is higher than this above the smooth horizon of the place; 0 is exactly the terminator (D-060)"}
+  lamp_height_m: {value: 5.0, unit: m, source: "D-066: a light is hidden if the ray from a point at this height above the terrain towards the observer hits the terrain (step and range as for shadows, section shadows); the lamp height is a HYPOTHESIS (road masts are 10 m, scenario.emission.tower_height_m)"}
+  footprint_kinds_note: "D-045: the shape of settlements is built on the terrain in 06_emission (scenario.emission.footprint); they are not expanded here"
+  footprint_light_fraction: {value: 0.9, unit: fraction, source: "fraction of settlement light inside the base footprint (diameter scenario.sites.site_footprint_m, D-028)", note: "HYPOTHESIS"}
+  footprint_profile_note: "the surface density of light falls off exponentially from the centre, like the population density of a city (Clark 1951, J. R. Stat. Soc. A 114, 490; memory_unverified); HYPOTHESIS"
+  footprint_area_exponent: {value: 0.6667, unit: dimensionless, source: "city area grows as population to the power 2/3 (Bettencourt 2013, Science 340, 1438; confirmed on US data for 1900-2015, arXiv:2209.10852); footprint radius ~ power^(1/3)", note: "HYPOTHESIS for lunar settlements"}
+  footprint_reference_note: "a footprint of diameter scenario.sites.site_footprint_m corresponds to a node with power scenario.growth.maximum_power_kw"
+  footprint_clusters: {value: 6, unit: count, source: "settlement light is gathered into several quarters with unequal shares (Dirichlet weights), not into a perfect circle: cities are fractal and clumpy", note: "ARTISTIC CHOICE in the spirit of urban morphology (D-038)"}
+  footprint_cluster_scale_fraction: {value: 0.35, unit: fraction, source: "size of a clump relative to the footprint scale", note: "ARTISTIC CHOICE"}
+  footprint_samples: {value: 256, unit: count, source: "number of point sub-sources per footprint (numerical parameter)"}
+  footprint_seed_offset: {value: 7, unit: count, source: "offset from scenario.seed for the generator that places the sub-sources"}
+  colour_model: "colour by CCT: ratio of Planck radiance B(lambda, T) to solar B(lambda, 5772 K) at 643/566/415 nm, normalised to G = 1; the LED spectrum is approximated by a black body (MODEL)"
 
 final_scale_crops:
   procellarum_capital:
-    centre_deg: {value: [-50.6, 11.6], unit: deg, source: "крупнейший узел сети: поле He-3 в Океане Бурь, основано в 2040 (network.gpkg)", note: "оформление QA: фрагмент финального кадра в 100 % масштабе"}
-    size_px: {value: 1152, unit: px, source: "размер фрагмента в пикселях финального кадра"}
-    texture_margin_deg: {value: 1.0, unit: deg, source: "запас окна текстур вокруг фрагмента (нормали, интерполяция)"}
+    centre_deg: {value: [-50.6, 11.6], unit: deg, source: "largest node of the network: a He-3 field in Oceanus Procellarum, founded in 2040 (network.gpkg)", note: "QA layout: a crop of the final frame at 100 % scale"}
+    size_px: {value: 1152, unit: px, source: "crop size in pixels of the final frame"}
+    texture_margin_deg: {value: 1.0, unit: deg, source: "margin of the texture window around the crop (normals, interpolation)"}
 
 
 colorimetry:
-  note: "D-047: цвет по CIE 1931. Значения в полосах WAC (643, 566, 415 nm) - спектр относительно Солнца, кусочно-линейный между полосами (за краями - продолжение крайних отрезков) x спектр Солнца -> XYZ (CMF CIE 1931 2 deg) -> хроматическая адаптация Брэдфорда (белое = солнечный свет, как в астрофото с балансом по Солнцу) -> линейный sRGB (IEC 61966-2-1). Огни - спектры светодиодов CIE 015:2018 по CCT."
+  note: "D-047: colour by CIE 1931. Values in the WAC bands (643, 566, 415 nm) are a spectrum relative to the Sun, piecewise linear between the bands (the end segments are extended beyond them) x solar spectrum -> XYZ (CMF CIE 1931 2 deg) -> Bradford chromatic adaptation (white = sunlight, as in astrophotography balanced on the Sun) -> linear sRGB (IEC 61966-2-1). Lights are LED spectra of CIE 015:2018 by CCT."
   cmf_path: data/raw/cie/CIE_xyz_1931_2deg.csv
   d65_path: data/raw/cie/CIE_std_illum_D65.csv
   led_path: data/raw/cie/CIE_illum_LEDs.csv
-  wavelength_range_nm: {value: [380, 780], unit: nm, source: "видимый диапазон, общий для CMF и спектров LED CIE"}
-  sun_spectrum_note: "спектр Солнца - чёрное тело sun.effective_temperature_k (МОДЕЛЬ); баланс белого по Солнцу, поэтому форма спектра Солнца влияет только на интерполяцию между полосами"
+  wavelength_range_nm: {value: [380, 780], unit: nm, source: "visible range shared by the CMF and the CIE LED spectra"}
+  sun_spectrum_note: "the solar spectrum is a black body of sun.effective_temperature_k (MODEL); the white balance is on the Sun, so the shape of the solar spectrum only affects the interpolation between bands"
   led_by_cct:
     value: {3000: LED-B2, 4000: LED-B3, 5000: LED-B4}
     unit: name
-    source: "CIE 015:2018, люминофорные белые LED; CCT по McCamy из таблиц: B2 3004 K, B3 4111 K, B4 5108 K (data/raw/cie/README.md)"
-  bradford_matrix: {value: [[0.8951, 0.2664, -0.1614], [-0.7502, 1.7135, 0.0367], [0.0389, -0.0685, 1.0296]], unit: matrix, source: "преобразование Брэдфорда (Lam 1985; CIECAM97s)", doi_status: memory_unverified}
-  xyz_to_linear_srgb: {value: [[3.2406, -1.5372, -0.4986], [-0.9689, 1.8758, 0.0415], [0.0557, -0.2040, 1.0570]], unit: matrix, source: "IEC 61966-2-1 (sRGB), матрица XYZ -> линейный RGB"}
-  check_effective_wavelengths_nm: {value: {B: 445.0, V: 551.0}, unit: nm, source: "эффективные длины волн полос Джонсона B и V (Bessell 2005, ARA&A 43, 293; memory_unverified)"}
-  check_moon_minus_sun_b_v: {value: 0.25, unit: mag, source: "освещённая часть Луны B-V 0.88 против Солнца 0.63 (Thejll et al. 2014)"}
-  beacon_chromaticity_xy: {value: [0.698, 0.300], unit: xy, source: "D-066: красные маяки - цвет aviation red: y не больше 0.335, z не больше 0.002 (14 CFR 25.1397(a), https://www.law.cornell.edu/cfr/text/14/25.1397); точка - середина допустимого отрезка спектрального локуса по y (0.335 - 0.265)", note: "ХУДОЖЕСТВЕННОЕ РЕШЕНИЕ внутри нормы; цвет вне охвата трёх полос WAC и sRGB: отрицательная компонента обнуляется, яркость сохраняется (МОДЕЛЬ); после этого xy ~ (0.644, 0.327), линейный sRGB ~ (4.6, 0, 0) при яркости белого 1"}
+    source: "CIE 015:2018, phosphor-converted white LEDs; CCT by McCamy from the tables: B2 3004 K, B3 4111 K, B4 5108 K (data/raw/cie/README.md)"
+  bradford_matrix: {value: [[0.8951, 0.2664, -0.1614], [-0.7502, 1.7135, 0.0367], [0.0389, -0.0685, 1.0296]], unit: matrix, source: "Bradford transform (Lam 1985; CIECAM97s)", doi_status: memory_unverified}
+  xyz_to_linear_srgb: {value: [[3.2406, -1.5372, -0.4986], [-0.9689, 1.8758, 0.0415], [0.0557, -0.2040, 1.0570]], unit: matrix, source: "IEC 61966-2-1 (sRGB), XYZ -> linear RGB matrix"}
+  check_effective_wavelengths_nm: {value: {B: 445.0, V: 551.0}, unit: nm, source: "effective wavelengths of the Johnson B and V bands (Bessell 2005, ARA&A 43, 293; memory_unverified)"}
+  check_moon_minus_sun_b_v: {value: 0.25, unit: mag, source: "sunlit part of the Moon B-V 0.88 against 0.63 for the Sun (Thejll et al. 2014)"}
+  beacon_chromaticity_xy: {value: [0.698, 0.300], unit: xy, source: "D-066: red beacons have the aviation red colour: y not greater than 0.335, z not greater than 0.002 (14 CFR 25.1397(a), https://www.law.cornell.edu/cfr/text/14/25.1397); the point is the middle of the allowed segment of the spectral locus in y (0.335 - 0.265)", note: "ARTISTIC CHOICE within the standard; the colour is outside the gamut of the three WAC bands and sRGB: the negative component is set to zero and the luminance is kept (MODEL); this gives xy ~ (0.644, 0.327), linear sRGB ~ (4.6, 0, 0) at a white luminance of 1"}
 
 optics:
-  note: "виртуальный наблюдатель (D-068): космический телескоп с идеальной круглой апертурой 2.4 m (как у телескопа Хаббл), дифракционный предел; атмосферы нет - нет и крыла от турбулентности; слабый ореол рассеяния на зеркале. Было: D-066 - ядро Моффата 0.3 угл. с (профиль наземной атмосферы), крыло 0.2 %, ореол 0.05 %; D-062 - 0.5 угл. с, 2 %, 0.5 %"
+  note: "virtual observer (D-068): a space telescope with an ideal circular aperture of 2.4 m (like the Hubble telescope), diffraction limited; no atmosphere, hence no turbulence wing; a faint mirror scattering halo. Before: D-066 - Moffat core 0.3 arcsec (ground-based atmosphere profile), wing 0.2 %, halo 0.05 %; D-062 - 0.5 arcsec, 2 %, 0.5 %"
   psf_model: airy
-  aperture_diameter_m: {value: 2.4, unit: m, source: "диаметр главного зеркала телескопа Хаббл 2.4 m; ядро диска Эйри FWHM ~1.03 lambda / D = 0.05 угл. с на 566 nm - меньше пикселя 0.23 угл. с: огонь - точка в 1-2 пикселя, вокруг ярких - слабые дифракционные кольца (D-068)", doi_status: memory_unverified}
-  band_half_width_nm: {value: 40.0, unit: nm, source: "PSF каждой полосы (643, 566, 415 nm) усредняется по +-40 nm: свет LED широкополосный, кольца Эйри размываются (МОДЕЛЬ)"}
-  band_samples: {value: 9, unit: count, source: "число длин волн в усреднении (численный параметр)"}
-  airy_profile_steps_per_ring: {value: 20, unit: count, source: "шаг радиального профиля - 1/20 от lambda / D (численный параметр)"}
-  airy_inner_radius_px: {value: 8, unit: px, source: "внутри этого радиуса ядро интегрируется по пикселю точнее (численный параметр)"}
-  airy_inner_oversampling: {value: 25, unit: factor, source: "подвыборка пикселя в центре ядра (численный параметр)"}
-  core_fwhm_arcsec: {value: 0.3, unit: arcsec, source: "только для psf_model moffat (версия 3, D-066); D-066: FWHM диска Эйри ~1.03 lambda / D: 0.3 угл. с при 550 nm - дифракционный предел апертуры ~0.4 m; при 8192 px пиксель 0.23 угл. с, ядро ~1.3 px", note: "ХУДОЖЕСТВЕННОЕ РЕШЕНИЕ (качество изображения)"}
-  core_moffat_beta: {value: 4.765, unit: dimensionless, source: "Trujillo et al. 2001, MNRAS 328, 977: профиль Моффата с beta = 4.765 лучше всего приближает PSF турбулентной атмосферы", doi_status: search}
-  wing_energy_fraction: {value: 0.0, unit: fraction, source: "D-068: у космического телескопа нет атмосферы, экспоненциального крыла от турбулентности нет (было 0.002 в D-066, 0.02 в D-062)"}
-  wing_scale_arcsec: {value: 4.0, unit: arcsec, source: "масштаб экспоненциального крыла", note: "ХУДОЖЕСТВЕННОЕ РЕШЕНИЕ"}
-  halo_power_index: {value: 2.0, unit: dimensionless, source: "внешние крылья PSF спадают степенным законом с показателем -2.0 (King 1971; обзор Bendinelli et al.: -2.0, -1.5, -1.7)"}
-  halo_energy_fraction: {value: 0.0005, unit: fraction, source: "доля света в ореоле; D-066: 0.0005 (оптика «сильно»); с D-068 - рассеяние на микрошероховатости зеркала космического телескопа, ГИПОТЕЗА о доле", note: "ХУДОЖЕСТВЕННОЕ РЕШЕНИЕ"}
-  halo_core_arcsec: {value: 2.0, unit: arcsec, source: "радиус перехода ядра ореола", note: "ХУДОЖЕСТВЕННОЕ РЕШЕНИЕ"}
-  halo_radius_arcsec: {value: 120.0, unit: arcsec, source: "обрезка ореола (ядро свёртки)", note: "ХУДОЖЕСТВЕННОЕ РЕШЕНИЕ"}
-  kernel_oversampling: {value: 5, unit: factor, source: "интегрирование ядра по площади пикселя (численный параметр)"}
+  aperture_diameter_m: {value: 2.4, unit: m, source: "primary mirror diameter of the Hubble telescope, 2.4 m; Airy disk core FWHM ~1.03 lambda / D = 0.05 arcsec at 566 nm - smaller than the 0.23 arcsec pixel: a light is a point of 1-2 pixels, with faint diffraction rings around bright ones (D-068)", doi_status: memory_unverified}
+  band_half_width_nm: {value: 40.0, unit: nm, source: "the PSF of each band (643, 566, 415 nm) is averaged over +-40 nm: LED light is broadband and the Airy rings blur (MODEL)"}
+  band_samples: {value: 9, unit: count, source: "number of wavelengths in the average (numerical parameter)"}
+  airy_profile_steps_per_ring: {value: 20, unit: count, source: "step of the radial profile - 1/20 of lambda / D (numerical parameter)"}
+  airy_inner_radius_px: {value: 8, unit: px, source: "inside this radius the core is integrated over the pixel more accurately (numerical parameter)"}
+  airy_inner_oversampling: {value: 25, unit: factor, source: "pixel subsampling at the centre of the core (numerical parameter)"}
+  core_fwhm_arcsec: {value: 0.3, unit: arcsec, source: "only for psf_model moffat (version 3, D-066); D-066: Airy disk FWHM ~1.03 lambda / D: 0.3 arcsec at 550 nm is the diffraction limit of a ~0.4 m aperture; at 8192 px the pixel is 0.23 arcsec, the core ~1.3 px", note: "ARTISTIC CHOICE (image quality)"}
+  core_moffat_beta: {value: 4.765, unit: dimensionless, source: "Trujillo et al. 2001, MNRAS 328, 977: a Moffat profile with beta = 4.765 approximates the PSF of a turbulent atmosphere best", doi_status: search}
+  wing_energy_fraction: {value: 0.0, unit: fraction, source: "D-068: a space telescope has no atmosphere, so there is no exponential turbulence wing (it was 0.002 in D-066, 0.02 in D-062)"}
+  wing_scale_arcsec: {value: 4.0, unit: arcsec, source: "scale of the exponential wing", note: "ARTISTIC CHOICE"}
+  halo_power_index: {value: 2.0, unit: dimensionless, source: "the outer PSF wings fall off as a power law with index -2.0 (King 1971; review by Bendinelli et al.: -2.0, -1.5, -1.7)"}
+  halo_energy_fraction: {value: 0.0005, unit: fraction, source: "fraction of light in the halo; D-066: 0.0005 ('strong' optics); since D-068 - scattering on the micro-roughness of a space telescope mirror, the fraction is a HYPOTHESIS", note: "ARTISTIC CHOICE"}
+  halo_core_arcsec: {value: 2.0, unit: arcsec, source: "transition radius of the halo core", note: "ARTISTIC CHOICE"}
+  halo_radius_arcsec: {value: 120.0, unit: arcsec, source: "halo cut-off (convolution kernel)", note: "ARTISTIC CHOICE"}
+  kernel_oversampling: {value: 5, unit: factor, source: "integration of the kernel over the pixel area (numerical parameter)"}
 
 display:
-  road_display_factors: {value: {traffic: 0.0, station: 0.0, depot: 1.0, intra_road: 0.0, tower_road: 10.0, tower_track: 10.0, tower_trunk_rail_power: 10.0}, unit: factor, source: "решение пользователя (D-075, D-077): дороги как светящиеся линии убраны - фары, станции и проезды не показываются; склады на трассах возвращены (x1); мачты вдоль дорог, колей и ЛЭП x10 - без этого 71 lm дают +3 уровня из 255 над пепельным светом, с x10 ~+9 (расчёт в чате)", note: "ХУДОЖЕСТВЕННОЕ РЕШЕНИЕ, заявляется в подписи: свет фар и станций на дорогах не показан, мачты усилены"}
-  hdr_crescent_level: {value: 0.8, unit: linear, source: "p99 освещённого серпа в линейной шкале до тоновой кривой", note: "ХУДОЖЕСТВЕННОЕ РЕШЕНИЕ (HDR: серп и пепельная часть экспонируются раздельно, как при сведении снимков пепельного света)"}
-  hdr_earthshine_level: {value: 0.008, unit: linear, source: "медиана пепельного света в линейной шкале до тоновой кривой", note: "ХУДОЖЕСТВЕННОЕ РЕШЕНИЕ"}
-  night_light_gamma: {value: 1.2, unit: exponent, source: "решение пользователя (D-077, D-078): огни плоские - тусклые почти так же ярки, как крупные; показатель 1.2 применяется только к вкладу огней: v -> b + (1 - b) x ((v - b) / (1 - b))^1.2, b - та же ночная шкала для Луны в пепельном свете без огней. В D-077 показатель действовал на всё ярче уровня пепельного света и сжал саму пепельную сторону: разброс яркости p95-p5 упал с 7.4 до 4.0 уровней из 255 (D-078)", note: "ХУДОЖЕСТВЕННОЕ РЕШЕНИЕ"}
-  night_white_fraction: {value: 1.0, unit: fraction, source: "белая точка логарифмической ночной шкалы = эта доля яркости самого яркого огня; 0.1 (D-060) пережигала ядра городов и полей харвестеров, возвращено 1.0 (D-062, решение пользователя)", note: "ХУДОЖЕСТВЕННОЕ РЕШЕНИЕ"}
-  night_white_reference_frame_px: {value: 9216, unit: px, source: "самый яркий огонь ищется на кадре этого размера; 9216 - финальный кадр без усреднения (D-062); на меньших кадрах - без усреднения"}
-  night_white_minimum: {value: 1.001, unit: linear, source: "логарифмическая шкала с пепельным светом на уровне hdr_earthshine_level определена, только если белая точка выше 1 (при 1 шкала линейна); при слабом усилении (x300) 0.1 самого яркого огня ниже 1, тогда белая точка = этот минимум и ночная шкала почти линейна; численный параметр (D-060)"}
-  night_tone_note: "ночная экспозиция (пепельный свет + огни) - логарифмическая шкала, как на изображениях Black Marble: v = log(1 + L/L0) / log(1 + Lmax/L0); L0 подбирается так, что пепельный свет остаётся на уровне hdr_earthshine_level, самый яркий огонь - белый (D-039); ХУДОЖЕСТВЕННОЕ РЕШЕНИЕ, заявляется в подписи"
-  tone_curve_note: "тоновая кривая Reinhard extended: Ld = L (1 + L / Lw^2) / (1 + L) (Reinhard et al. 2002, SIGGRAPH; memory_unverified); цвет сохраняется масштабированием RGB; дневная экспозиция - Lw по максимуму серпа, ночная (пепельный свет + огни) - Lw по самому яркому огню, чтобы ядра огней не срезались и сохранялась иерархия яркости"
-  earthshine_display_level: {value: 0.12, unit: linear, source: "медиана пепельного света в линейной шкале кадра до тоновой кривой", note: "ХУДОЖЕСТВЕННОЕ РЕШЕНИЕ (экспозиция)"}
-  sky_background_fraction: {value: 0.3, unit: fraction, source: "фон неба в линейной шкале = доля медианы пепельного света; рассеянный в атмосфере свет Луны вблизи неё (модель Krisciunas & Schaefer 1991, PASP 103, 1033; memory_unverified)", note: "ХУДОЖЕСТВЕННОЕ РЕШЕНИЕ (уровень фона), заявляется в подписи (D-046)"}
-  sky_scattering_exponent: {value: 2.0, unit: dimensionless, source: "цвет фона = цвет освещённого серпа x (lambda / 566 nm)^-n; n между аэрозольным (~1.3, показатель Ангстрема) и рэлеевским (4) рассеянием", note: "ХУДОЖЕСТВЕННОЕ РЕШЕНИЕ (D-046)"}
-  final_tiff_16bit: {value: true, unit: flag, source: "финальный кадр (минеральный вариант при выбранном усилении огней) дополнительно пишется в TIFF 16 bit на канал, sRGB со встроенным профилем ICC, для постобработки (решение пользователя, D-059)"}
-  mineral_saturation_factors: {value: [3.0], unit: factor, source: "усиление отклонений цвета от среднего цвета серпа (минеральный контраст: моря с титаном синее, материки рыжее; средний тон не меняется), только освещённый серп; x3 - автор уменьшил с x5 (D-063); заявляется в подписи", note: "ХУДОЖЕСТВЕННОЕ РЕШЕНИЕ (D-046, D-058, D-063)"}
-  gains: {value: [300, 1000, 3000, 10000], unit: factor, source: "варианты единого коэффициента усиления огней для выбора"}
-  final_gains: {value: [10000], unit: factor, source: "усиление огней финального кадра (минеральный вариант + 16-bit TIFF): автор выбрал x10000 после сравнения с x3000 (D-062, D-063)"}
-  faint_light_exponent: {value: 0.95, unit: exponent, source: "мягкий подъём тусклых огней до PSF: пиксель огней x (L / L_max)^(0.95 - 1), самый яркий без изменений (D-062); оставлен в D-077, чтобы самые тусклые точки были видны", note: "ХУДОЖЕСТВЕННОЕ РЕШЕНИЕ"}
-  town_light_exponent: {value: 0.80, unit: exponent, source: "решение пользователя (D-077): чуть больше разницы между посёлками и городами; было 0.75 (D-064): средний посёлок x6.8, стало ~x4.6 (расчёт в чате по сцене 400 тыс.)", note: "ХУДОЖЕСТВЕННОЕ РЕШЕНИЕ"}
-  node_dimming_reference_lm: {value: 2.0e+7, unit: lm, source: "D-068: то же для всех узлов - посёлков (все зоны и площадка) и предприятий (завод, карьеры, поле): самые яркие огни меньше раздуваются, тусклые на их фоне видны лучше. Было (D-065) только для полей: поля харвестеров ярче 20 Mlm приглушаются: все 19 восточных полей слабее 15 Mlm и не меняются, западные крупнейшие - 730, 146, 121, 72, 61 Mlm (light_sources.gpkg, расчёт 2026-12-12); ХУДОЖЕСТВЕННОЕ РЕШЕНИЕ (D-065, решение пользователя)"}
-  node_dimming_exponent: {value: 0.60, unit: exponent, source: "решение пользователя (D-077): крупные узлы приглушаются слабее; было 0.5 (D-068): узел 2334 Mlm показан как 216 Mlm, стало ~350 Mlm", note: "ХУДОЖЕСТВЕННОЕ РЕШЕНИЕ"}
-  zoom_centre_deg: {value: [-50.0, 15.0], unit: deg, source: "центр увеличенного фрагмента в листе вариантов: Океан Бурь (долгота, широта)", note: "оформление QA"}
-  zoom_fraction: {value: 0.25, unit: fraction, source: "размер фрагмента - доля кадра", note: "оформление QA"}
+  road_display_factors: {value: {traffic: 0.0, station: 0.0, depot: 1.0, intra_road: 0.0, tower_road: 10.0, tower_track: 10.0, tower_trunk_rail_power: 10.0}, unit: factor, source: "author's decision (D-075, D-077): roads are removed as glowing lines - headlights, stations and streets are not shown; depots on routes are back (x1); masts along roads, tracks and power lines x10 - without it 71 lm give +3 levels out of 255 above earthshine, with x10 ~+9 (computed during development)", note: "ARTISTIC CHOICE, stated in the caption: headlights and road stations are not shown, masts are boosted"}
+  hdr_crescent_level: {value: 0.8, unit: linear, source: "p99 of the sunlit crescent on the linear scale before the tone curve", note: "ARTISTIC CHOICE (HDR: the crescent and the earthshine part are exposed separately, as when combining photographs of earthshine)"}
+  hdr_earthshine_level: {value: 0.008, unit: linear, source: "median of earthshine on the linear scale before the tone curve", note: "ARTISTIC CHOICE"}
+  night_light_gamma: {value: 1.2, unit: exponent, source: "author's decision (D-077, D-078): the lights looked flat - faint ones almost as bright as large ones; the exponent 1.2 applies only to the contribution of the lights: v -> b + (1 - b) x ((v - b) / (1 - b))^1.2, b is the same night scale for the Moon in earthshine without lights. In D-077 the exponent acted on everything brighter than the earthshine level and compressed the earthshine side itself: the p95-p5 brightness spread fell from 7.4 to 4.0 levels out of 255 (D-078)", note: "ARTISTIC CHOICE"}
+  night_white_fraction: {value: 1.0, unit: fraction, source: "white point of the logarithmic night scale = this fraction of the brightest light; 0.1 (D-060) burned out the cores of cities and harvester fields, 1.0 was restored (D-062, author's decision)", note: "ARTISTIC CHOICE"}
+  night_white_reference_frame_px: {value: 9216, unit: px, source: "the brightest light is searched for on a frame of this size; 9216 is the final frame without averaging (D-062); smaller frames are not averaged"}
+  night_white_minimum: {value: 1.001, unit: linear, source: "the logarithmic scale with earthshine at hdr_earthshine_level is defined only if the white point is above 1 (at 1 the scale is linear); at a low gain (x300) 0.1 of the brightest light is below 1, then the white point = this minimum and the night scale is almost linear; numerical parameter (D-060)"}
+  night_tone_note: "the night exposure (earthshine + lights) uses a logarithmic scale, as in Black Marble images: v = log(1 + L/L0) / log(1 + Lmax/L0); L0 is chosen so that earthshine stays at hdr_earthshine_level and the brightest light is white (D-039); ARTISTIC CHOICE, stated in the caption"
+  tone_curve_note: "Reinhard extended tone curve: Ld = L (1 + L / Lw^2) / (1 + L) (Reinhard et al. 2002, SIGGRAPH; memory_unverified); colour is kept by scaling RGB; the day exposure uses Lw at the crescent maximum, the night one (earthshine + lights) uses Lw at the brightest light, so that the cores of lights are not clipped and the brightness hierarchy is kept"
+  earthshine_display_level: {value: 0.12, unit: linear, source: "median of earthshine on the linear scale of the frame before the tone curve", note: "ARTISTIC CHOICE (exposure)"}
+  sky_background_fraction: {value: 0.3, unit: fraction, source: "sky background on the linear scale = fraction of the earthshine median; moonlight scattered in the atmosphere near the Moon (model of Krisciunas & Schaefer 1991, PASP 103, 1033; memory_unverified)", note: "ARTISTIC CHOICE (background level), stated in the caption (D-046)"}
+  sky_scattering_exponent: {value: 2.0, unit: dimensionless, source: "background colour = colour of the sunlit crescent x (lambda / 566 nm)^-n; n between aerosol (~1.3, Angstrom exponent) and Rayleigh (4) scattering", note: "ARTISTIC CHOICE (D-046)"}
+  final_tiff_16bit: {value: true, unit: flag, source: "the final frame (mineral variant at the chosen light gain) is also written as a 16 bit per channel TIFF, sRGB with an embedded ICC profile, for post-processing (author's decision, D-059)"}
+  mineral_saturation_factors: {value: [3.0], unit: factor, source: "boost of colour deviations from the mean crescent colour (mineral contrast: titanium-rich maria bluer, highlands more orange; the mean tone does not change), sunlit crescent only; x3 - reduced by the author from x5 (D-063); stated in the caption", note: "ARTISTIC CHOICE (D-046, D-058, D-063)"}
+  gains: {value: [300, 1000, 3000, 10000], unit: factor, source: "options of the single light gain to choose from"}
+  final_gains: {value: [10000], unit: factor, source: "light gain of the final frame (mineral variant + 16-bit TIFF): the author chose x10000 after comparing with x3000 (D-062, D-063)"}
+  faint_light_exponent: {value: 0.95, unit: exponent, source: "soft lift of faint lights before the PSF: light pixel x (L / L_max)^(0.95 - 1), the brightest is unchanged (D-062); kept in D-077 so that the faintest points stay visible", note: "ARTISTIC CHOICE"}
+  town_light_exponent: {value: 0.80, unit: exponent, source: "author's decision (D-077): slightly more difference between villages and cities; it was 0.75 (D-064): the median settlement x6.8, now ~x4.6 (computed during development for the 400 thousand scene)", note: "ARTISTIC CHOICE"}
+  node_dimming_reference_lm: {value: 2.0e+7, unit: lm, source: "D-068: the same for all nodes - settlements (all zones and the spaceport) and facilities (plant, pits, field): the brightest lights bloat less and faint ones stand out better. Before (D-065) it was for fields only: harvester fields brighter than 20 Mlm are dimmed: all 19 eastern fields are fainter than 15 Mlm and do not change, the largest western ones are 730, 146, 121, 72, 61 Mlm (light_sources.gpkg, computed 2026-12-12); ARTISTIC CHOICE (D-065, author's decision)"}
+  node_dimming_exponent: {value: 0.60, unit: exponent, source: "author's decision (D-077): large nodes are dimmed less; it was 0.5 (D-068): a 2334 Mlm node was shown as 216 Mlm, now ~350 Mlm", note: "ARTISTIC CHOICE"}
+  zoom_centre_deg: {value: [-50.0, 15.0], unit: deg, source: "centre of the zoomed crop in the sheet of variants: Oceanus Procellarum (longitude, latitude)", note: "QA layout"}
+  zoom_fraction: {value: 0.25, unit: fraction, source: "crop size - fraction of the frame", note: "QA layout"}
   srgb_linear_threshold: {value: 0.0031308, unit: linear, source: "IEC 61966-2-1 (sRGB)"}
   srgb_linear_slope: {value: 12.92, unit: factor, source: "IEC 61966-2-1 (sRGB)"}
   srgb_gamma: {value: 2.4, unit: exponent, source: "IEC 61966-2-1 (sRGB)"}

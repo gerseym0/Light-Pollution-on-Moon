@@ -1,68 +1,68 @@
 schema_version: 1
-note: "Константы этапа 02_derive. Каждое число - value/unit/source; гипотезы помечены в note."
+note: "Constants of stage 02_derive. Every number is value/unit/source; hypotheses are marked in note."
 
 slope:
   thresholds_deg:
     value: [5.0, 10.0, 15.0, 20.0]
     unit: deg
-    source: "типовые пороги проходимости и строительства в GIS-MCDM (Peña-Asensio et al. 2024); окончательные пороги - в weights.yaml"
-  baseline_note: "уклон считается по исходному DEM (SLDEM 237 m, LOLA 240 m), т.е. на базе ~240 m; локальные уклоны на 10-100 m выше"
+    source: "typical trafficability and construction thresholds in GIS-MCDM (Peña-Asensio et al. 2024); final thresholds are in weights.yaml"
+  baseline_note: "slope is computed from the source DEM (SLDEM 237 m, LOLA 240 m), i.e. over a ~240 m baseline; local slopes at 10-100 m are steeper"
 
 sky_view:
-  azimuth_count: {value: 16, unit: count, source: "стандартная дискретизация горизонта"}
-  max_distance_m: {value: 60000.0, unit: m, source: "радиус, за которым рельеф Луны уходит под горизонт из-за кривизны для типичных перепадов до ~1 km"}
-  quantity_note: "доля телесного угла открытого неба: (1/N) * sum(1 - sin h_i); изотропное ГКЛ даёт дозу пропорционально ей"
+  azimuth_count: {value: 16, unit: count, source: "standard horizon discretisation"}
+  max_distance_m: {value: 60000.0, unit: m, source: "radius beyond which lunar terrain drops below the horizon because of curvature, for typical relief up to ~1 km"}
+  quantity_note: "fraction of the solid angle of open sky: (1/N) * sum(1 - sin h_i); isotropic GCR give a dose proportional to it"
 
 earth_visibility:
-  start_utc: {value: "2040-01-01T00:00:00", unit: utc, source: "начало сценария (D-013)"}
-  span_years: {value: 18.6, unit: yr, source: "период прецессии узлов лунной орбиты - полный цикл либрации по широте"}
-  step_days: {value: 10.0, unit: day, source: "достаточно для статистики либрации (месяц ~27 дней)"}
-  minimum_elevation_deg: {value: 5.0, unit: deg, source: "запас на прямую радиосвязь с Землёй над горизонтом; ГИПОТЕЗА, проверить по требованиям DSN/ESTRACK"}
-  days_per_year: {value: 365.25, unit: day, source: "юлианский год"}
-  seconds_per_day: {value: 86400.0, unit: s, source: "определение"}
-  terrain_note: "на основной сетке видимость геометрическая (без рельефа); на полярных - карта LOLA с рельефом"
+  start_utc: {value: "2040-01-01T00:00:00", unit: utc, source: "start of the scenario (D-013)"}
+  span_years: {value: 18.6, unit: yr, source: "nodal precession period of the lunar orbit - a full cycle of libration in latitude"}
+  step_days: {value: 10.0, unit: day, source: "enough for libration statistics (a month is ~27 days)"}
+  minimum_elevation_deg: {value: 5.0, unit: deg, source: "margin for direct radio contact with Earth above the horizon; HYPOTHESIS, check against DSN/ESTRACK requirements"}
+  days_per_year: {value: 365.25, unit: day, source: "Julian year"}
+  seconds_per_day: {value: 86400.0, unit: s, source: "definition"}
+  terrain_note: "on the main grid visibility is geometric (no terrain); on the polar grids it is the LOLA map with terrain"
 
 solar_wind_flux:
-  model: "Fa & Jin 2007, Icarus 190, 15-23, уравнение (1) (исправленная формула Johnson et al. 1999)"
+  model: "Fa & Jin 2007, Icarus 190, 15-23, equation (1) (corrected formula of Johnson et al. 1999)"
   shielded_fraction_of_lunation:
     value: 0.25
     unit: fraction
-    source: "Fa & Jin 2007 по Fegley & Swindle 1993; коэффициенты He-3 (уравнение 5) подогнаны именно с f = 0.25"
-    note: "ARTEMIS: хвост ~4-5 дней из 29.5 (~0.15) - вариант для анализа чувствительности"
+    source: "Fa & Jin 2007 after Fegley & Swindle 1993; the He-3 coefficients (equation 5) were fitted with f = 0.25"
+    note: "ARTEMIS: magnetotail for ~4-5 days out of 29.5 (~0.15) - an option for sensitivity analysis"
   subsolar_flux_normalised:
     value: 0.5
     unit: dimensionless
-    source: "Fa & Jin 2007: F0 = 0.5, нормировка максимума на обратной стороне к 1"
+    source: "Fa & Jin 2007: F0 = 0.5, the maximum on the far side normalised to 1"
   doi: "10.1016/j.icarus.2007.03.014"
   doi_status: label_from_pdf
 
 helium3:
-  model: "Fa & Jin 2007, уравнение (5): C0 = slope * (TiO2 * F / OMAT) + intercept"
-  slope_ppb: {value: 0.56, unit: ppb, source: "Fa & Jin 2007, уравнение (5), 25 образцов Apollo, r = 0.938"}
-  intercept_ppb: {value: 1.62, unit: ppb, source: "Fa & Jin 2007, уравнение (5)"}
+  model: "Fa & Jin 2007, equation (5): C0 = slope * (TiO2 * F / OMAT) + intercept"
+  slope_ppb: {value: 0.56, unit: ppb, source: "Fa & Jin 2007, equation (5), 25 Apollo samples, r = 0.938"}
+  intercept_ppb: {value: 1.62, unit: ppb, source: "Fa & Jin 2007, equation (5)"}
   omat_floor:
     value: 0.1
     unit: dimensionless
-    source: "0.1-й перцентиль OMAT Kaguya на сетке 1.9 km = 0.106; ниже - 0.002% ячеек с аномальным OMAT, дающие He-3 > 30 ppb вне диапазона калибровки Fa & Jin (до ~20 ppb)"
-    note: "РЕШЕНИЕ D-017: OMAT ограничивается снизу только внутри формулы He-3"
-  assumption_note: "в оригинале TiO2 и OMAT по Clementine (Lucey 2000); здесь TiO2 - WAC (Sato 2017), OMAT - Kaguya MI (Lemelin 2016, приведён к шкале Clementine). Значения TiO2 = 1 (ниже порога 2 вес.%) берутся как есть"
+    source: "0.1th percentile of Kaguya OMAT on the 1.9 km grid = 0.106; below it are 0.002% of cells with anomalous OMAT that give He-3 > 30 ppb, outside the calibration range of Fa & Jin (up to ~20 ppb)"
+    note: "DECISION D-017: OMAT is clamped from below only inside the He-3 formula"
+  assumption_note: "the original uses Clementine TiO2 and OMAT (Lucey 2000); here TiO2 is WAC (Sato 2017) and OMAT is Kaguya MI (Lemelin 2016, scaled to Clementine). TiO2 = 1 values (below the 2 wt.% threshold) are taken as is"
   doi: "10.1016/j.icarus.2007.03.014"
 
 alumina:
   model: "Al2O3 = slope * FeO + intercept"
-  slope: {value: -1.2, unit: wt_pct_per_wt_pct, source: "Prettyman et al. 2006, JGR 111, E12007: регрессия по образцам и лунным метеоритам, R^2 = 0.95", doi: "10.1029/2005JE002656"}
+  slope: {value: -1.2, unit: wt_pct_per_wt_pct, source: "Prettyman et al. 2006, JGR 111, E12007: regression over samples and lunar meteorites, R^2 = 0.95", doi: "10.1029/2005JE002656"}
   intercept_wt_pct: {value: 32.4, unit: wt_percent, source: "Prettyman et al. 2006", doi: "10.1029/2005JE002656"}
-  anorthosite_feo_max_wt_pct: {value: 3.0, unit: wt_percent, source: "промпт раздел 3: почти чистый анортозит - FeO ниже ~2-3 вес.%"}
+  anorthosite_feo_max_wt_pct: {value: 3.0, unit: wt_percent, source: "project brief, section 3: nearly pure anorthosite - FeO below ~2-3 wt.%"}
 
 high_latitude_fill:
-  method: "медиана FeO и OMAT по каждой геологической единице (FIRST_Unit) в поясе +-50, назначенная ячейкам 50-70 той же единицы"
-  minimum_cells_per_unit: {value: 20, unit: count, source: "минимум ячеек для устойчивой медианы"}
-  note: "ОЦЕНКА, не измерение; флаг источника сохраняется отдельным слоем"
+  method: "median FeO and OMAT of each geologic unit (FIRST_Unit) within +-50, assigned to cells of the same unit at 50-70"
+  minimum_cells_per_unit: {value: 20, unit: count, source: "minimum number of cells for a stable median"}
+  note: "ESTIMATE, not a measurement; the source flag is kept as a separate layer"
 
 regolith_proxy:
-  rock_abundance_reference: {value: 0.05, unit: fraction, source: "каменистость 5% - уровень свежих выбросов кратеров (Bandfield et al. 2011, порядок величины); ГИПОТЕЗА"}
-  copernican_ejecta_radius_multiple: {value: 1.0, unit: crater_radius, source: "сплошные выбросы простираются примерно на радиус кратера от вала (Melosh 1989, порядок величины)"}
-  note: "индекс 0-1: 1 - толстый зрелый реголит, 0 - каменистый/свежий; ГИПОТЕЗА без калибровки"
+  rock_abundance_reference: {value: 0.05, unit: fraction, source: "rock abundance of 5% is the level of fresh crater ejecta (Bandfield et al. 2011, order of magnitude); HYPOTHESIS"}
+  copernican_ejecta_radius_multiple: {value: 1.0, unit: crater_radius, source: "continuous ejecta extend about one crater radius from the rim (Melosh 1989, order of magnitude)"}
+  note: "index 0-1: 1 is thick mature regolith, 0 is rocky/fresh; HYPOTHESIS without calibration"
 
 distances:
-  line_densify_fraction_of_cell: {value: 0.5, unit: fraction, source: "шаг уплотнения линий - половина ячейки"}
+  line_densify_fraction_of_cell: {value: 0.5, unit: fraction, source: "line densification step - half a cell"}

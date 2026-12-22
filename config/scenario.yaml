@@ -1,280 +1,280 @@
 schema_version: 1
-note: "Сценарий роста и освещения. Числа - допущения сценария с источником или пометкой ГИПОТЕЗА / ХУДОЖЕСТВЕННОЕ РЕШЕНИЕ; варьируются на этапе 4."
-seed: {value: 20261128, unit: count, source: "фиксированный seed для воспроизводимости (промпт 5.2)"}
+note: "Growth and lighting scenario. The numbers are scenario assumptions with a source or a HYPOTHESIS / ARTISTIC CHOICE mark; they are varied at stage 4."
+seed: {value: 20261128, unit: count, source: "fixed seed for reproducibility (project brief 5.2)"}
 
 routing:
-  pixels_per_degree: {value: 4, unit: px_per_deg, source: "прототип 0.25 deg (~7.6 km); финал - 2 km по промпту 5.7"}
-  impassable_slope_deg: {value: 15.0, unit: deg, source: "средний уклон на базе 240 m, выше - непроходимо для ж/д и дорог; ГИПОТЕЗА"}
-  cost_per_slope_deg: {value: 0.15, unit: per_deg, source: "рост стоимости трассы с уклоном; ГИПОТЕЗА"}
+  pixels_per_degree: {value: 4, unit: px_per_deg, source: "prototype 0.25 deg (~7.6 km); final - 2 km according to project brief 5.7"}
+  impassable_slope_deg: {value: 15.0, unit: deg, source: "mean slope over a 240 m baseline, above it is impassable for railways and roads; HYPOTHESIS"}
+  cost_per_slope_deg: {value: 0.15, unit: per_deg, source: "growth of route cost with slope; HYPOTHESIS"}
   steep_fraction_layer: slope_fraction_gt_10deg
-  steep_fraction_penalty: {value: 2.0, unit: dimensionless, source: "штраф за долю крутых участков в ячейке; ГИПОТЕЗА"}
+  steep_fraction_penalty: {value: 2.0, unit: dimensionless, source: "penalty for the fraction of steep terrain in a cell; HYPOTHESIS"}
 
 sites:
-  rover_radius_km: {value: 30.0, unit: km, source: "радиус ровера для комплементарности (Open Lunar, Geology Writes the Rules); значение - ГИПОТЕЗА"}
+  rover_radius_km: {value: 30.0, unit: km, source: "rover radius for complementarity (Open Lunar, Geology Writes the Rules); the value is a HYPOTHESIS"}
   resource_types: [ice_mine, ilmenite_plant, helium3_field, metallurgy]
   support_types: [spaceport, comms_relay]
   polar_power_type: solar_power_polar
-  reactor_availability: {value: 0.6, unit: score, source: "реактор (Fission Surface Power) возможен на любой ровной площадке; ниже пика солнечного освещения из-за стоимости и сложности; ГИПОТЕЗА"}
-  relay_availability_floor: {value: 0.5, unit: score, source: "связь обратной стороны через ретранслятор на орбите (как Queqiao-2); ГИПОТЕЗА"}
-  candidate_count_per_type: {value: 12, unit: count, source: "размер пула кандидатов для TOPSIS"}
-  site_footprint_m: {value: 2000.0, unit: m, source: "площадка базового комплекса: жильё + реактор на удалении ~1 km (D-023, D-028); ГИПОТЕЗА", note: "перед максимумом по ячейке маршрутизации пригодность усредняется по площадке; на 16 ppd это одна ячейка (1.9 km), на 64 ppd - 4x4 ячейки, так калибровка насыщения (D-025) не зависит от разрешения"}
+  reactor_availability: {value: 0.6, unit: score, source: "a reactor (Fission Surface Power) is possible on any flat site; scored below a peak of solar illumination because of cost and complexity; HYPOTHESIS"}
+  relay_availability_floor: {value: 0.5, unit: score, source: "far-side communication through a relay in orbit (like Queqiao-2); HYPOTHESIS"}
+  candidate_count_per_type: {value: 12, unit: count, source: "size of the candidate pool for TOPSIS"}
+  site_footprint_m: {value: 2000.0, unit: m, source: "footprint of the base complex: housing + a reactor ~1 km away (D-023, D-028); HYPOTHESIS", note: "before taking the maximum over a routing cell, suitability is averaged over the footprint; at 16 ppd this is one cell (1.9 km), at 64 ppd it is 4x4 cells, so the saturation calibration (D-025) does not depend on resolution"}
   point_facility_types:
     value: [solar_power_polar, comms_relay]
     unit: object_type
-    source: "солнечные станции на пиках освещённости и мачты ретрансляторов занимают десятки-сотни метров, меньше ячейки рабочей сетки (D-021, D-032)"
-    note: "к ним усреднение по площадке site_footprint_m не применяется: берётся максимум по клеткам рабочей сетки, как для освещённости в D-021"
-  candidate_separation_km: {value: 150.0, unit: km, source: "минимальное расстояние между кандидатами одного типа"}
+    source: "solar stations on illumination peaks and relay masts take tens to hundreds of metres, less than a working-grid cell (D-021, D-032)"
+    note: "averaging over the site_footprint_m footprint does not apply to them: the maximum over working-grid cells is taken, as for illumination in D-021"
+  candidate_separation_km: {value: 150.0, unit: km, source: "minimum distance between candidates of the same type"}
   topsis_weights:
-    resource: {value: 0.35, unit: weight, source: "TOPSIS (Peña-Asensio et al. 2024); веса ПРЕДВАРИТЕЛЬНЫ"}
-    habitat: {value: 0.20, unit: weight, source: "то же"}
-    spaceport: {value: 0.15, unit: weight, source: "то же"}
-    power: {value: 0.15, unit: weight, source: "то же"}
-    comms: {value: 0.15, unit: weight, source: "то же"}
-  initial_node_count: {value: 3, unit: count, source: "эпоха 2040: первые базы; ГИПОТЕЗА"}
-  first_node_region: {value: south_polar, unit: grid, source: "ILRS и Artemis начинают с южного полюса (промпт раздел 7)"}
+    resource: {value: 0.35, unit: weight, source: "TOPSIS (Peña-Asensio et al. 2024); the weights are PRELIMINARY"}
+    habitat: {value: 0.20, unit: weight, source: "same"}
+    spaceport: {value: 0.15, unit: weight, source: "same"}
+    power: {value: 0.15, unit: weight, source: "same"}
+    comms: {value: 0.15, unit: weight, source: "same"}
+  initial_node_count: {value: 3, unit: count, source: "epoch 2040: first bases; HYPOTHESIS"}
+  first_node_region: {value: south_polar, unit: grid, source: "ILRS and Artemis start from the south pole (project brief, section 7)"}
 
 growth:
-  start_year: {value: 2036, unit: year, source: "медиана начала постоянного присутствия по модели года (этап timeline, D-040); раньше 2040 по D-013"}
-  step_years: {value: 5, unit: year, source: "модельный шаг роста; календарь не задаётся (D-025)"}
-  maximum_steps: {value: 60, unit: count, source: "страховка от бесконечного роста"}
+  start_year: {value: 2036, unit: year, source: "median start of permanent presence in the year model (stage timeline, D-040); it was 2040 according to D-013"}
+  step_years: {value: 5, unit: year, source: "model growth step; no calendar is set (D-025)"}
+  maximum_steps: {value: 60, unit: count, source: "safeguard against infinite growth"}
   saturation:
-    target_coverage_fraction: {value: 0.31, unit: fraction, source: "ХУДОЖЕСТВЕННОЕ РЕШЕНИЕ пользователя: насыщенная сеть (D-025)"}
-    coverage_radius_km: {value: 60.0, unit: km, source: "ресурсная клетка считается освоенной, если узел ближе 60 km (два радиуса ровера); ГИПОТЕЗА"}
-    resource_suitability_threshold: {value: 0.8, unit: score, source: "лучшие ресурсные клетки (пригодность > 0.8: ~1.7 млн km2 видимой стороны); при 0.5 моря целиком (~6 млн km2) требуют ~500 узлов (D-025)"}
-    visible_longitude_limit_deg: {value: 90.0, unit: deg, source: "насыщенность считается по видимой с Земли полусфере"}
-  new_nodes_first_epoch: {value: 2, unit: count, source: "ГИПОТЕЗА"}
-  new_nodes_growth_per_epoch: {value: 1, unit: count, source: "ГИПОТЕЗА: темп прироста числа новых объектов за эпоху"}
+    target_coverage_fraction: {value: 0.31, unit: fraction, source: "ARTISTIC CHOICE of the author: a saturated network (D-025)"}
+    coverage_radius_km: {value: 60.0, unit: km, source: "a resource cell counts as developed if a node is closer than 60 km (two rover radii); HYPOTHESIS"}
+    resource_suitability_threshold: {value: 0.8, unit: score, source: "best resource cells (suitability > 0.8: ~1.7 million km2 of the near side); at 0.5 all maria (~6 million km2) would need ~500 nodes (D-025)"}
+    visible_longitude_limit_deg: {value: 90.0, unit: deg, source: "saturation is measured over the hemisphere visible from Earth"}
+  new_nodes_first_epoch: {value: 2, unit: count, source: "HYPOTHESIS"}
+  new_nodes_growth_per_epoch: {value: 1, unit: count, source: "HYPOTHESIS: growth rate of the number of new facilities per epoch"}
   type_mix:
-    ice_mine: {value: 0.20, unit: share, source: "ГИПОТЕЗА"}
-    ilmenite_plant: {value: 0.25, unit: share, source: "ГИПОТЕЗА"}
-    helium3_field: {value: 0.30, unit: share, source: "ГИПОТЕЗА (концепция Interlune)"}
-    metallurgy: {value: 0.15, unit: share, source: "ГИПОТЕЗА"}
-    comms_relay: {value: 0.10, unit: share, source: "ГИПОТЕЗА"}
-  network_attraction_km: {value: 1500.0, unit: km, source: "лямбда в exp(-стоимость/лямбда), промпт 5.7; при 400 km узлы вырождаются в бусы вдоль первых трасс (итерация прототипа); ГИПОТЕЗА"}
-  score_exponent: {value: 3.0, unit: dimensionless, source: "пригодность в степени p усиливает предпочтение лучших мест перед близостью к сети; ГИПОТЕЗА"}
-  minimum_node_separation_km: {value: 120.0, unit: km, source: "ГИПОТЕЗА"}
-  initial_power_kw: {value: 90.0, unit: kW, source: "база NASA lunar microgrid ~90 kW (промпт раздел 7)"}
-  maximum_power_kw: {value: 20000.0, unit: kW, source: "потолок узла при ресурсе и энергии = 1; ГИПОТЕЗА"}
+    ice_mine: {value: 0.20, unit: share, source: "HYPOTHESIS"}
+    ilmenite_plant: {value: 0.25, unit: share, source: "HYPOTHESIS"}
+    helium3_field: {value: 0.30, unit: share, source: "HYPOTHESIS (Interlune concept)"}
+    metallurgy: {value: 0.15, unit: share, source: "HYPOTHESIS"}
+    comms_relay: {value: 0.10, unit: share, source: "HYPOTHESIS"}
+  network_attraction_km: {value: 1500.0, unit: km, source: "lambda in exp(-cost/lambda), project brief 5.7; at 400 km the nodes degenerate into beads along the first routes (prototype iteration); HYPOTHESIS"}
+  score_exponent: {value: 3.0, unit: dimensionless, source: "suitability to the power p strengthens the preference for the best places over closeness to the network; HYPOTHESIS"}
+  minimum_node_separation_km: {value: 120.0, unit: km, source: "HYPOTHESIS"}
+  initial_power_kw: {value: 90.0, unit: kW, source: "base of the NASA lunar microgrid ~90 kW (project brief, section 7)"}
+  maximum_power_kw: {value: 20000.0, unit: kW, source: "ceiling of a node with resource and energy = 1; HYPOTHESIS"}
   settlement_hierarchy:
-    rank_size_exponent: {value: 1.0, unit: dimensionless, source: "закон Ципфа для размеров городов; ранговое распределение пятен ночного света VIIRS/DMSP - степенной закон с показателем около -1 (Small et al. 2011; arXiv:2005.12197)", note: "ГИПОТЕЗА (D-037): итоговые мощности узлов распределяются по рангу; ранг - время основания (закон пропорционального роста Жибра: при одинаковой скорости роста старшие поселения крупнее), внутри года - логистическая мощность; сумма сохраняется, топология сети и петли не меняются"}
-  logistic_rate_per_year: {value: 0.15, unit: per_year, source: "ГИПОТЕЗА"}
-  logistic_midpoint_years: {value: 25.0, unit: year, source: "лет от основания до половины потолка; ГИПОТЕЗА"}
+    rank_size_exponent: {value: 1.0, unit: dimensionless, source: "Zipf's law for city sizes; the rank distribution of VIIRS/DMSP night-light patches is a power law with an index near -1 (Small et al. 2011; arXiv:2005.12197)", note: "HYPOTHESIS (D-037): final node powers are distributed by rank; the rank is the founding time (Gibrat's law of proportional growth: at the same growth rate older settlements are larger), within a year - logistic power; the sum is kept, the network topology and loops do not change"}
+  logistic_rate_per_year: {value: 0.15, unit: per_year, source: "HYPOTHESIS"}
+  logistic_midpoint_years: {value: 25.0, unit: year, source: "years from founding to half of the ceiling; HYPOTHESIS"}
 
 settlements:
-  note: "Модель расселения (D-041): население распределено по иерархии Ципфа от порога minimum_population; места - кластерный точечный процесс (процесс Томаса) с интенсивностью lambda = H^a (1 + w_m mare) (1 + w_c coast) (1 + w_e economy) на маршрутной сетке; ранги - по сумме интенсивности в радиусе тяготения с логнормальным шумом; мощность - население x kW на человека, разделённая на бытовую (посёлки) и промышленную (объекты роста) по Elvis & McDowell 2026"
-  total_population: {value: 400000, unit: person, source: "решение пользователя (D-075): 400 тыс. ради более густой россыпи (было 300 тыс., D-071); переработка воды 99,9 % (config/timeline.yaml); доля прогонов, где вода позволяет 400 тыс., и год - в qa/full/05_timeline_report.md после пересчёта; ГИПОТЕЗА сценария"}
-  minimum_population: {value: 10, unit: person, source: "нижний порог постоянного поселения: зимний экипаж круглогодичной антарктической станции обычно 10-50 человек (COMNAP; D-041)"}
-  rank_size_exponent: {value: 1.0, unit: dimensionless, source: "закон Ципфа для верхнего хвоста размеров поселений (scenario.growth.settlement_hierarchy)"}
-  kilowatts_per_person: {value: 20.0, unit: kW, source: "база на 6 человек ~28 kW (NASA CR-2020-220368, Colozza) ~4.7 kW/чел + ISRU ~68 kW и жильё ~20 kW на базу (NASA NETS 2022) + промышленность; ГИПОТЕЗА (перенесено из calendar_estimate)"}
-  industry_to_domestic_power_ratio: {value: 1.6, unit: ratio, source: "промышленность = 1.6 x бытовое потребление (Elvis & McDowell 2026, doi:10.3389/frspt.2026.1894104)"}
+  note: "Settlement model (D-041): the population is distributed by a Zipf hierarchy from the minimum_population threshold; places are a clustered point process (Thomas process) with intensity lambda = H^a (1 + w_m mare) (1 + w_c coast) (1 + w_e economy) on the routing grid; ranks follow the sum of intensity within the catchment radius with lognormal noise; power is population x kW per person, split into household (settlements) and industrial (growth facilities) after Elvis & McDowell 2026"
+  total_population: {value: 400000, unit: person, source: "author's decision (D-075): 400 thousand for a denser scatter of lights (it was 300 thousand, D-071); water recycling 99.9 % (config/timeline.yaml); the fraction of runs in which water allows 400 thousand, and the year, are in qa/full/05_timeline_report.md after a rerun; scenario HYPOTHESIS"}
+  minimum_population: {value: 10, unit: person, source: "lower threshold of a permanent settlement: the winter crew of a year-round Antarctic station is usually 10-50 people (COMNAP; D-041)"}
+  rank_size_exponent: {value: 1.0, unit: dimensionless, source: "Zipf's law for the upper tail of settlement sizes (scenario.growth.settlement_hierarchy)"}
+  kilowatts_per_person: {value: 20.0, unit: kW, source: "a base for 6 people is ~28 kW (NASA CR-2020-220368, Colozza) ~4.7 kW/person + ISRU ~68 kW and housing ~20 kW per base (NASA NETS 2022) + industry; HYPOTHESIS (moved from calendar_estimate)"}
+  industry_to_domestic_power_ratio: {value: 1.6, unit: ratio, source: "industry = 1.6 x household use (Elvis & McDowell 2026, doi:10.3389/frspt.2026.1894104)"}
   intensity:
-    habitat_exponent: {value: 2.0, unit: dimensionless, source: "пригодность жилья (03_suitability) в степени a: предпочтение лучших мест; ГИПОТЕЗА"}
-    mare_weight: {value: 1.0, unit: dimensionless, source: "моря: ровный рельеф, толстый реголит, Fe/Ti и He-3 (31 % видимой стороны против 1-2 % обратной); ГИПОТЕЗА о силе предпочтения"}
-    coast_width_km: {value: 20.0, unit: km, source: "у границы море-материк оба типа пород (базальт: Fe, Ti, He-3; анортозит: Al, Ca) в радиусе одной поездки лёгкого ровера NASA LTV (>12 миль ~ 20 km от лагеря, NASA 2020); такие контакты выбирали для Apollo 15 и 17 (D-043)"}
-    coast_weight: {value: 10.0, unit: dimensionless, source: "земной аналог: плотность населения максимальна у побережий и падает с удалением от них (Small & Cohen 2004, Current Anthropology 45); ГИПОТЕЗА о силе эффекта, сильнее земного (D-044, решение пользователя: было 3.0, до того 1.0)."}
-    coast_profile: {value: gaussian, unit: shape, source: "надбавка exp(-(d/w)^2): контакт пород в пределах одной поездки ровера - ограничение по дальности, близкое к ступеньке; гаусс - её гладкое приближение (D-044, было exp(-d/w))"}
-    economy_scale_km: {value: 30.0, unit: km, source: "работники живут в пределах поездки ровера от предприятия (scenario.sites.rover_radius_km)"}
-    economy_weight: {value: 2.0, unit: dimensionless, source: "притяжение к промышленным объектам роста, нормированное на крупнейший; ГИПОТЕЗА"}
+    habitat_exponent: {value: 2.0, unit: dimensionless, source: "housing suitability (03_suitability) to the power a: preference for the best places; HYPOTHESIS"}
+    mare_weight: {value: 1.0, unit: dimensionless, source: "maria: flat terrain, thick regolith, Fe/Ti and He-3 (31 % of the near side against 1-2 % of the far side); HYPOTHESIS about the strength of the preference"}
+    coast_width_km: {value: 20.0, unit: km, source: "at the mare-highland boundary both rock types (basalt: Fe, Ti, He-3; anorthosite: Al, Ca) are within one drive of a light NASA LTV rover (>12 miles ~ 20 km from camp, NASA 2020); such contacts were chosen for Apollo 15 and 17 (D-043)"}
+    coast_weight: {value: 10.0, unit: dimensionless, source: "terrestrial analogue: population density is highest near coasts and falls with distance from them (Small & Cohen 2004, Current Anthropology 45); HYPOTHESIS about the strength of the effect, stronger than on Earth (D-044, author's decision: it was 3.0, before that 1.0)."}
+    coast_profile: {value: gaussian, unit: shape, source: "bonus exp(-(d/w)^2): a rock contact within one rover drive is a range limit close to a step; a Gaussian is its smooth approximation (D-044, it was exp(-d/w))"}
+    economy_scale_km: {value: 30.0, unit: km, source: "workers live within a rover drive of the facility (scenario.sites.rover_radius_km)"}
+    economy_weight: {value: 2.0, unit: dimensionless, source: "attraction to industrial growth facilities, normalised to the largest; HYPOTHESIS"}
   clusters:
-    offspring_mean: {value: 6.0, unit: count, source: "центральное место окружено шестью местами меньшего ранга (Christaller 1933, гексагональная схема); ГИПОТЕЗА"}
-    offspring_sigma_km: {value: 30.0, unit: km, source: "разброс посёлков вокруг центра - радиус ровера (scenario.sites.rover_radius_km)"}
-    parent_separation_km: {value: 60.0, unit: km, source: "центры кластеров не ближе двух радиусов ровера; ГИПОТЕЗА"}
-    minimum_separation_km: {value: 8.0, unit: km, source: "посёлки не ближе одной ячейки маршрутной сетки (7.6 km); ГИПОТЕЗА"}
-    attempts_per_settlement: {value: 50, unit: count, source: "страховка цикла размещения (численный параметр)"}
+    offspring_mean: {value: 6.0, unit: count, source: "a central place is surrounded by six places of lower rank (Christaller 1933, hexagonal scheme); HYPOTHESIS"}
+    offspring_sigma_km: {value: 30.0, unit: km, source: "spread of settlements around the centre - rover radius (scenario.sites.rover_radius_km)"}
+    parent_separation_km: {value: 60.0, unit: km, source: "cluster centres are no closer than two rover radii; HYPOTHESIS"}
+    minimum_separation_km: {value: 8.0, unit: km, source: "settlements are no closer than one routing-grid cell (7.6 km); HYPOTHESIS"}
+    attempts_per_settlement: {value: 50, unit: count, source: "safeguard of the placement loop (numerical parameter)"}
   chains:
-    note: "D-053 (уточнено пользователем: прежняя картина остаётся, на берегах добавляются цепи): расселение D-041/D-044 не меняется; затем вдоль берега крупных морей видимой стороны (контур сглаженной маски морей) размечаются места через spacing_km, лучшие условия первыми; свободное место (нет посёлка ближе spacing_km/2) с S не ниже квантиля vacant_quantile занимает прибрежный посёлок, а столько же самых малых посёлков прежнего расселения убирается (число и население те же). S = пригодность жилья^a x доступность материка (средняя 1/стоимость пути в радиусе ровера: крутой берег - мало) x ресурсы моря x ресурсы материка (максимум пригодности в радиусе ровера). Разрывы - худшие места берега. Аналоги: города линии водопадов (Fall Line) США; перевалочные пункты на смене условий движения (Cooley 1894)"
-    longitude_limit_deg: {value: 90.0, unit: deg, source: "цепи только на видимой стороне (решение пользователя): там моря занимают ~31 % площади, на обратной ~1-2 %"}
-    smoothing_km: {value: 15.0, unit: km, source: "маска морей сглаживается гауссом с сигмой в половину радиуса ровера: цепь идёт по общей форме берега, а не по каждой бухте; ГИПОТЕЗА"}
-    minimum_area_km2: {value: 20000.0, unit: km2, source: "моря и материковые острова меньше порога своей цепи не дают; ГИПОТЕЗА"}
-    spacing_km: {value: 30.0, unit: km, source: "шаг мест = радиус ровера (scenario.sites.rover_radius_km): каждая точка берега в пределах половины поездки от посёлка; ГИПОТЕЗА"}
-    vacant_quantile: {value: 0.5, unit: quantile, source: "худшая половина мест берега (по S) остаётся пустой - разрывы цепи там, где берег крут, ресурсов мало или жильё плохое; ГИПОТЕЗА"}
-    mare_resource_types: {value: [ilmenite_plant, helium3_field], unit: type, source: "ресурсы морского базальта: ильменит (Ti, O2), гелий-3 (03_suitability)"}
-    highland_resource_types: {value: [metallurgy], unit: type, source: "ресурсы материка: анортозит (Al, Ca) для металлургии (03_suitability)"}
+    note: "D-053 (refined by the author: the previous picture stays, chains are added along the shores): the D-041/D-044 settlement pattern does not change; then places are marked every spacing_km along the shore of the large near-side maria (contour of the smoothed mare mask), best conditions first; a free place (no settlement closer than spacing_km/2) with S not below the vacant_quantile quantile is taken by a coastal settlement, and the same number of the smallest settlements of the previous pattern is removed (number and population stay the same). S = housing suitability^a x accessibility of the highland (mean 1/route cost within the rover radius: a steep shore gives little) x mare resources x highland resources (maximum suitability within the rover radius). Gaps are the worst places of the shore. Analogues: cities of the Fall Line in the USA; transshipment points where the mode of travel changes (Cooley 1894)"
+    longitude_limit_deg: {value: 90.0, unit: deg, source: "chains only on the near side (author's decision): maria take ~31 % of the area there, ~1-2 % on the far side"}
+    smoothing_km: {value: 15.0, unit: km, source: "the mare mask is smoothed by a Gaussian with a sigma of half the rover radius: the chain follows the general shape of the shore, not every bay; HYPOTHESIS"}
+    minimum_area_km2: {value: 20000.0, unit: km2, source: "maria and highland islands below the threshold do not get their own chain; HYPOTHESIS"}
+    spacing_km: {value: 30.0, unit: km, source: "step of places = rover radius (scenario.sites.rover_radius_km): every point of the shore is within half a drive of a settlement; HYPOTHESIS"}
+    vacant_quantile: {value: 0.5, unit: quantile, source: "the worst half of shore places (by S) stays empty - gaps in the chain where the shore is steep, resources are scarce or housing is poor; HYPOTHESIS"}
+    mare_resource_types: {value: [ilmenite_plant, helium3_field], unit: type, source: "resources of mare basalt: ilmenite (Ti, O2), helium-3 (03_suitability)"}
+    highland_resource_types: {value: [metallurgy], unit: type, source: "resources of the highland: anorthosite (Al, Ca) for metallurgy (03_suitability)"}
   roadside:
-    note: "D-075 (решение пользователя): россыпь вдоль дорог, как на ночных снимках Земли, где трассы видны по цепочкам посёлков, а не по свету самой дороги. Часть мелких посёлков не получает своих колей: их ставят на готовые трассы между городами; ГИПОТЕЗА сценария"
-    maximum_population: {value: 50, unit: person, source: "посёлки меньше 50 человек - масштаб круглогодичной станции 10-50 (scenario.settlements.minimum_population, satellites.mean_population); крупнее - собственные кварталы и колеи"}
-    share: {value: 0.7, unit: share, source: "решение пользователя (D-075): большая часть мелких посёлков - у дорог; 0.3 остаются россыпью вокруг центров кластеров (процесс Томаса); ГИПОТЕЗА"}
-    tiers: {value: [trunk_rail_power, road], unit: name, source: "только магистрали и дороги (97 % их длины на видимой стороне в сцене 300 тыс.); колеи - нет"}
-    candidate_step_km: {value: 1.0, unit: km, source: "шаг мест-кандидатов вдоль трассы (численный параметр, меньше разноса посёлков)"}
-    minimum_separation_km: {value: 8.0, unit: km, source: "как scenario.settlements.clusters.minimum_separation_km: не ближе одной ячейки маршрутной сетки (7.6 km) к посёлкам сети, предприятиям и друг к другу"}
+    note: "D-075 (author's decision): a scatter of lights along roads, as in night images of Earth, where routes are visible by chains of villages rather than by the light of the road itself. Some small settlements do not get their own tracks: they are placed on existing routes between towns; scenario HYPOTHESIS"
+    maximum_population: {value: 50, unit: person, source: "settlements under 50 people - the scale of a year-round station of 10-50 (scenario.settlements.minimum_population, satellites.mean_population); larger ones have their own quarters and tracks"}
+    share: {value: 0.7, unit: share, source: "author's decision (D-075): most small settlements are near roads; 0.3 stay scattered around cluster centres (Thomas process); HYPOTHESIS"}
+    tiers: {value: [trunk_rail_power, road], unit: name, source: "only trunk lines and roads (97 % of their length is on the near side in the 300 thousand scene); not tracks"}
+    candidate_step_km: {value: 1.0, unit: km, source: "step of candidate places along a route (numerical parameter, smaller than the settlement separation)"}
+    minimum_separation_km: {value: 8.0, unit: km, source: "as scenario.settlements.clusters.minimum_separation_km: no closer than one routing-grid cell (7.6 km) to network settlements, facilities and each other"}
   rank:
-    catchment_radius_km: {value: 30.0, unit: km, source: "зона тяготения посёлка - радиус ровера"}
-    lognormal_sigma: {value: 0.8, unit: dimensionless, source: "логнормальный разброс ранга: соседние места разного размера (прежнее значение для придорожных посёлков, D-039); ГИПОТЕЗА"}
+    catchment_radius_km: {value: 30.0, unit: km, source: "catchment of a settlement - rover radius"}
+    lognormal_sigma: {value: 0.8, unit: dimensionless, source: "lognormal spread of the rank: neighbouring places differ in size (the previous value for roadside settlements, D-039); HYPOTHESIS"}
   network:
-    local_track_km: {value: 60.0, unit: km, source: "короткие колеи ко всем соседям по триангуляции Делоне в пределах двух радиусов ровера (scenario.sites.rover_radius_km), если трасса проходима; ГИПОТЕЗА (D-043)"}
-    refine_pixels_per_degree: {value: 16, unit: px_per_deg, source: "трассы уточняются по рельефу на сетке 1/16 deg (~1.9 km): финальная трассировка ~2 km по промпту 5.7; стоимость - та же функция уклона (scenario.routing), уклоны со средней по рабочей сетке 474 m (D-051)"}
-    refine_margin_km: {value: 15.0, unit: km, source: "уточнённая трасса ищется в коридоре грубой трассы шириной +-15 km (две ячейки грубой сетки; численный параметр)"}
-    detail_pixels_per_degree: {value: 64, unit: px_per_deg, source: "второй проход уточнения трасс на шаге рабочей сетки 1/64 deg (~474 m), 16 направлений хода (ход конём - средняя стоимость четырёх пересекаемых клеток): изгибы по рельефу вместо изломов под 45 град (D-061, решение пользователя)"}
-    detail_margin_km: {value: 4.0, unit: km, source: "коридор второго прохода вокруг трассы первого прохода (+-4 km = ~2 клетки сетки 1.9 km); ГИПОТЕЗА (D-061)"}
-    detail_chunk_km: {value: 60.0, unit: km, source: "второй проход идёт кусками по 60 km с концами на вершинах трассы первого прохода, чтобы окно поиска оставалось малым у длинных трасс (до 1843 km); численный параметр (D-061)"}
-    smoothing_vertices: {value: 5, unit: count, source: "скользящее среднее по 5 вершинам (~2 km) снимает ступеньки сетки; точка, попавшая на непроходимую клетку, остаётся на месте; ХУДОЖЕСТВЕННОЕ РЕШЕНИЕ (D-061)"}
-    route_cost_limit_factor: {value: 6.0, unit: ratio, source: "трасса ищется в пределах трудозатрат 6 x прямое расстояние; иначе связь не строится (кроме остовного дерева). Сеть (D-051): граф Габриэля в метрике трудозатрат на рельефе - соседи по Делоне i, j связаны, если нет узла k, для которого e(i,k)^2 + e(k,j)^2 < e(i,j)^2 (e - трудозатраты пути по scenario.routing); без предела длины; плюс колеи local_track_km и остовное дерево по трудозатратам"}
-    gravity_distance_exponent: {value: 2.0, unit: dimensionless, source: "гравитационная модель потоков F = m_i m_j / d^2 (классическая форма; ГИПОТЕЗА)"}
-    tier_quantiles: {value: [0.9, 0.6], unit: quantile, source: "верхние 10 % рёбер по потоку - магистраль, следующие 30 % - дорога, остальные - колея; ГИПОТЕЗА"}
+    local_track_km: {value: 60.0, unit: km, source: "short tracks to all neighbours of the Delaunay triangulation within two rover radii (scenario.sites.rover_radius_km) if the route is passable; HYPOTHESIS (D-043)"}
+    refine_pixels_per_degree: {value: 16, unit: px_per_deg, source: "routes are refined on the terrain on a 1/16 deg grid (~1.9 km): final routing at ~2 km according to project brief 5.7; the cost is the same slope function (scenario.routing), slopes are averaged from the 474 m working grid (D-051)"}
+    refine_margin_km: {value: 15.0, unit: km, source: "the refined route is searched for in a corridor of +-15 km around the coarse route (two coarse-grid cells; numerical parameter)"}
+    detail_pixels_per_degree: {value: 64, unit: px_per_deg, source: "second refinement pass at the working-grid step of 1/64 deg (~474 m), 16 move directions (knight's move - mean cost of the four crossed cells): bends follow the terrain instead of 45 deg kinks (D-061, author's decision)"}
+    detail_margin_km: {value: 4.0, unit: km, source: "corridor of the second pass around the route of the first pass (+-4 km = ~2 cells of the 1.9 km grid); HYPOTHESIS (D-061)"}
+    detail_chunk_km: {value: 60.0, unit: km, source: "the second pass runs in pieces of 60 km with ends on the vertices of the first-pass route, so that the search window stays small for long routes (up to 1843 km); numerical parameter (D-061)"}
+    smoothing_vertices: {value: 5, unit: count, source: "a moving average over 5 vertices (~2 km) removes grid steps; a point that lands on an impassable cell stays in place; ARTISTIC CHOICE (D-061)"}
+    route_cost_limit_factor: {value: 6.0, unit: ratio, source: "a route is searched for within an effort of 6 x the straight distance; otherwise the link is not built (except for the spanning tree). Network (D-051): a Gabriel graph in the metric of travel effort over terrain - Delaunay neighbours i, j are linked if there is no node k for which e(i,k)^2 + e(k,j)^2 < e(i,j)^2 (e is the path effort by scenario.routing); no length limit; plus local_track_km tracks and a spanning tree by effort"}
+    gravity_distance_exponent: {value: 2.0, unit: dimensionless, source: "gravity model of flows F = m_i m_j / d^2 (classical form; HYPOTHESIS)"}
+    tier_quantiles: {value: [0.9, 0.6], unit: quantile, source: "the top 10 % of edges by flow are trunk lines, the next 30 % are roads, the rest are tracks; HYPOTHESIS"}
     detour_check:
-      note: "D-051: только проверка, не цель и не параметр сети; индекс обхода = сумма сетевых длин / сумма прямых по всем парам узлов в полосе прямого расстояния"
-      band_edges_km: {value: [0, 50, 100, 200, 400, 800, 1600, 6000], unit: km, source: "полосы прямого расстояния с удвоением: у земных сетей обход почти не зависит от расстояния (Aldous & Ganesan 2013; Wang et al. 2024), длинные пары иначе заслоняют короткие"}
+      note: "D-051: a check only, not a target and not a network parameter; circuity = sum of network lengths / sum of straight distances over all node pairs in a band of straight distance"
+      band_edges_km: {value: [0, 50, 100, 200, 400, 800, 1600, 6000], unit: km, source: "doubling bands of straight distance: on terrestrial networks circuity hardly depends on distance (Aldous & Ganesan 2013; Wang et al. 2024), otherwise long pairs mask short ones"}
       reference:
-        cities_us: {value: 1.18, unit: ratio, source: "пары 200 крупнейших городов США: сеть длиннее прямой в ~1.18 раза почти на всех расстояниях (Aldous & Ganesan 2013, PNAS 110:8782, doi:10.1073/pnas.1304329110, рис. 1; значение по Wang et al. 2024)"}
-        motorways: {value: 1.3, unit: ratio, source: "сети автомагистралей Китая, Франции, Германии, Испании, США, Великобритании, Калифорнии, Онтарио: 1.3 +- 0.1 (Wang, Bette, Schreckenberg, Guhr 2024, npj Complexity, doi:10.1038/s44260-024-00023-x)"}
-  founding_base_rank: {value: 1, unit: rank, source: "первая база (первый узел роста) - крупнейшее поселение: пропорциональный рост (Gibrat 1931) и закрепление раннего преимущества (Arthur 1994); Сидней остался крупнейшим городом Австралии; ГИПОТЕЗА (D-043, решение пользователя)"}
-  founding_base_search_km: {value: 30.0, unit: km, source: "жильё первой базы - лучшая клетка жилья в радиусе ровера от первого узла"}
-  spaceport_minimum_population: {value: 1000, unit: person, source: "собственный космодром только у городов от 1000 человек; ГИПОТЕЗА"}
+        cities_us: {value: 1.18, unit: ratio, source: "pairs of the 200 largest US cities: the network is ~1.18 times longer than the straight line at almost all distances (Aldous & Ganesan 2013, PNAS 110:8782, doi:10.1073/pnas.1304329110, fig. 1; value from Wang et al. 2024)"}
+        motorways: {value: 1.3, unit: ratio, source: "motorway networks of China, France, Germany, Spain, the USA, the UK, California, Ontario: 1.3 +- 0.1 (Wang, Bette, Schreckenberg, Guhr 2024, npj Complexity, doi:10.1038/s44260-024-00023-x)"}
+  founding_base_rank: {value: 1, unit: rank, source: "the first base (first growth node) is the largest settlement: proportional growth (Gibrat 1931) and lock-in of an early advantage (Arthur 1994); Sydney remained the largest city of Australia; HYPOTHESIS (D-043, author's decision)"}
+  founding_base_search_km: {value: 30.0, unit: km, source: "housing of the first base is the best housing cell within the rover radius of the first node"}
+  spaceport_minimum_population: {value: 1000, unit: person, source: "only towns of 1000 people or more have their own spaceport; HYPOTHESIS"}
 
 emission:
-  lighting_fraction: {value: 0.03, unit: fraction, source: "доля мощности на наружное освещение; ГИПОТЕЗА, параметр масштаба свет/объект (Kyba et al. 2015: различия между странами в разы)"}
-  led_efficacy_lm_per_w: {value: 180.0, unit: lm_per_W, source: "светоотдача современных LED-светильников ~150-200 lm/W (US DOE SSL); ПРОВЕРИТЬ источник"}
-  luminous_efficacy_of_radiation_lm_per_w: {value: 300.0, unit: lm_per_W, source: "LER белого LED 3000-4000 K ~280-330 lm/W; ПРОВЕРИТЬ источник"}
-  downward_fraction: {value: 0.9, unit: fraction, source: "светильники с ограничением вверх: почти весь поток на грунт; ГИПОТЕЗА"}
-  direct_upward_fraction: {value: 0.02, unit: fraction, source: "прямой свет маяков/посадочных огней; ГИПОТЕЗА"}
-  lambert_albedo_from_iof_factor: {value: 2.0, unit: dimensionless, source: "I/F(i=60) = albedo * cos(60) для ламбертовской поверхности -> albedo = 2 * I/F; приближение, в рендере - Hapke"}
-  tower_height_m: {value: 10.0, unit: m, source: "высота мачт связи и освещения вдоль путей; ГИПОТЕЗА"}
-  tower_flux_lm: {value: 71.0, unit: lm, source: "D-054 (решение пользователя: притушить): ретранслятору прожектор не нужен, на мачте - маячок как низкоинтенсивный заградительный огонь FAA L-810: не меньше 32.5 cd по всему горизонту в полосе +-5 град (AC 150/5345-43J) -> 32.5 cd x 4 pi sin 5 град = 36 lm; два огня на мачте ~71 lm. Было 20 000 lm (D-038) - ради видимости трасс; теперь трассы видны по свету фар (D-052) и депо"}
+  lighting_fraction: {value: 0.03, unit: fraction, source: "fraction of power used for outdoor lighting; HYPOTHESIS, a scale parameter light/facility (Kyba et al. 2015: countries differ several-fold)"}
+  led_efficacy_lm_per_w: {value: 180.0, unit: lm_per_W, source: "efficacy of modern LED luminaires ~150-200 lm/W (US DOE SSL); SOURCE TO BE VERIFIED"}
+  luminous_efficacy_of_radiation_lm_per_w: {value: 300.0, unit: lm_per_W, source: "LER of a white 3000-4000 K LED ~280-330 lm/W; SOURCE TO BE VERIFIED"}
+  downward_fraction: {value: 0.9, unit: fraction, source: "luminaires shielded from above: almost all flux goes to the ground; HYPOTHESIS"}
+  direct_upward_fraction: {value: 0.02, unit: fraction, source: "direct light of beacons/landing lights; HYPOTHESIS"}
+  lambert_albedo_from_iof_factor: {value: 2.0, unit: dimensionless, source: "I/F(i=60) = albedo * cos(60) for a Lambertian surface -> albedo = 2 * I/F; an approximation, the render uses Hapke"}
+  tower_height_m: {value: 10.0, unit: m, source: "height of communication and lighting masts along routes; HYPOTHESIS"}
+  tower_flux_lm: {value: 71.0, unit: lm, source: "D-054 (author's decision: dim them): a relay does not need a floodlight, the mast carries a beacon like the FAA L-810 low-intensity obstruction light: at least 32.5 cd all around the horizon within +-5 deg (AC 150/5345-43J) -> 32.5 cd x 4 pi sin 5 deg = 36 lm; two lights per mast ~71 lm. It was 20,000 lm (D-038) to keep routes visible; now routes are visible by headlights (D-052) and depots"}
   tier_tower_multiplier:
-    trunk_rail_power: {value: 2.0, unit: dimensionless, source: "магистраль: ж/д + ЛЭП, вдвое больше огней; ГИПОТЕЗА"}
-    road: {value: 1.0, unit: dimensionless, source: "ГИПОТЕЗА"}
-    track: {value: 1.0, unit: dimensionless, source: "мачта-ретранслятор на колее та же, что на дороге; ГИПОТЕЗА (D-043: было 0.5)"}
-  harvester_suitability_threshold: {value: 0.5, unit: score, source: "харвестеры работают на ячейках с пригодностью поля He-3 выше порога"}
+    trunk_rail_power: {value: 2.0, unit: dimensionless, source: "trunk line: railway + power line, twice as many lights; HYPOTHESIS"}
+    road: {value: 1.0, unit: dimensionless, source: "HYPOTHESIS"}
+    track: {value: 1.0, unit: dimensionless, source: "a relay mast on a track is the same as on a road; HYPOTHESIS (D-043: it was 0.5)"}
+  harvester_suitability_threshold: {value: 0.5, unit: score, source: "harvesters work on cells where the He-3 field suitability is above the threshold"}
   earthshine_luminance_reference_cd_m2:
     value: 0.3
     unit: cd_per_m2
-    source: "оценка для сравнения: освещённость от полной Земли ~13 lx (геом. альбедо Земли 0.37, телесный угол Земли 8.6e-4 sr), альбедо реголита ~0.12, фаза Земли ~80% -> ~0.3 cd/m2"
-    note: "ОЦЕНКА, уточняется расчётом пепельного света на этапе 6"
-  harvester_power_kw: {value: 500.0, unit: kW, source: "харвестер гелия-3; ГИПОТЕЗА (порядок величины концепции Interlune: машина пропускает 100 t реголита в час, копает, сортирует, извлекает газ и возвращает грунт на поверхность в непрерывном движении)"}
-  helium3_plant_power_share: {value: 0.2, unit: fraction, source: "D-055: у поля He-3 энергия тратится там, где идёт работа: копка, сортировка и извлечение - на харвестерах в поле (Interlune), разделение изотопов - на базе; на базе 20 %, остальное - харвестеры, свет каждого = мощность x световая отдача промышленности (D-042), как у всех предприятий; ГИПОТЕЗА о доле. Прежде свет всего поля стоял в точке базы, а харвестеры светили по 20 000 lm сверх неё"}
-  harvester_distance_scale_km: {value: 15.0, unit: km, source: "D-057: работа харвестеров гуще у базы и спадает exp(-d/15 km) - ближе к базе короче рейсы на разгрузку газа и зарядку; масштаб - половина радиуса ровера; ГИПОТЕЗА"}
-  harvester_glow_stride_cells: {value: 2, unit: cell, source: "D-057: свет харвестеров усреднён по времени (как свет фар, D-052) и задаётся источниками через 2 клетки рабочей сетки (~0.95 km на сетке full) со случайным сдвигом внутри: при пикселе 424 m финального кадра - сплошное свечение (численный параметр)"}
-  helium3_field_radius_km: {value: 30.0, unit: km, source: "харвестеры работают в радиусе ровера от базы, где заряжаются и сдают газ (scenario.sites.rover_radius_km); было 20 km - ГИПОТЕЗА"}
-  habitat_search_radius_km: {value: 5.4, unit: km, source: "половина диагонали ячейки маршрутизации 0.25 deg (7.6 km): жильё ставится на лучшую разрешённую клетку рабочей сетки внутри неё"}
-  spaceport_offset_km: {value: [5.0, 15.0], unit: km, source: "космодром отнесён от жилья (промпт 5.5, 5.7); ГИПОТЕЗА. Нижняя граница выше 2 km: NASA рекомендует садиться не ближе 2.0 km от исторических площадок - струя двигателя разгоняет частицы реголита до 300-2000 m/s, камни 1-10 cm у Apollo падали до 1.5 km от модуля, Apollo 12 сел в 155 m от Surveyor 3 и иссёк его поверхность (NASA 2011, Recommendations to Space-Faring Entities, разд. A2-3, https://www.nasa.gov/pdf/617743main_NASA-USG_LUNAR_HISTORIC_SITES_RevA-508.pdf); 2 km снижает, но не убирает попадание выброса (там же, A2-5)"}
+    source: "estimate for comparison: illuminance from the full Earth ~13 lx (geometric albedo of the Earth 0.37, solid angle of the Earth 8.6e-4 sr), regolith albedo ~0.12, Earth phase ~80% -> ~0.3 cd/m2"
+    note: "ESTIMATE, refined by the earthshine calculation at step 6"
+  harvester_power_kw: {value: 500.0, unit: kW, source: "helium-3 harvester; HYPOTHESIS (order of magnitude of the Interlune concept: the machine processes 100 t of regolith per hour, digs, sorts, extracts the gas and returns the soil to the surface in continuous motion)"}
+  helium3_plant_power_share: {value: 0.2, unit: fraction, source: "D-055: in a He-3 field energy is spent where the work is done: digging, sorting and extraction on harvesters in the field (Interlune), isotope separation at the base; 20 % at the base, the rest on harvesters, the light of each = power x light output of industry (D-042), as for all facilities; HYPOTHESIS about the fraction. Before, the light of the whole field sat at the base point and the harvesters added 20,000 lm each on top of it"}
+  harvester_distance_scale_km: {value: 15.0, unit: km, source: "D-057: harvester work is denser near the base and falls off as exp(-d/15 km) - closer to the base the trips for gas unloading and charging are shorter; the scale is half the rover radius; HYPOTHESIS"}
+  harvester_glow_stride_cells: {value: 2, unit: cell, source: "D-057: harvester light is averaged over time (like headlights, D-052) and set by sources every 2 working-grid cells (~0.95 km on the full grid) with a random shift inside: at the 424 m pixel of the final frame it is a continuous glow (numerical parameter)"}
+  helium3_field_radius_km: {value: 30.0, unit: km, source: "harvesters work within a rover radius of the base, where they charge and deliver gas (scenario.sites.rover_radius_km); it was 20 km - HYPOTHESIS"}
+  habitat_search_radius_km: {value: 5.4, unit: km, source: "half the diagonal of a 0.25 deg routing cell (7.6 km): housing is placed on the best allowed working-grid cell inside it"}
+  spaceport_offset_km: {value: [5.0, 15.0], unit: km, source: "the spaceport is set away from housing (project brief 5.5, 5.7); HYPOTHESIS. The lower bound is above 2 km: NASA recommends landing no closer than 2.0 km to historic sites - engine exhaust accelerates regolith particles to 300-2000 m/s, rocks of 1-10 cm at Apollo landed up to 1.5 km from the module, Apollo 12 landed 155 m from Surveyor 3 and sandblasted its surface (NASA 2011, Recommendations to Space-Faring Entities, sect. A2-3, https://www.nasa.gov/pdf/617743main_NASA-USG_LUNAR_HISTORIC_SITES_RevA-508.pdf); 2 km reduces but does not remove ejecta impacts (ibid., A2-5)"}
   lighting_share_by_sector:
-    note: "освещение промышленных объектов = lighting_fraction x (доля освещения в промышленности / доля в зданиях); доля в зданиях - по kWh жилых и коммерческих (D-042)"
-    residential: {value: 0.06, unit: fraction, lighting_kwh_billion: 81.0, source: "EIA RECS 2020: освещение ~6 % (81 млрд kWh) электропотребления домов США (EIA FAQ 99)"}
-    commercial: {value: 0.17, unit: fraction, lighting_kwh_billion: 208.0, source: "EIA CBECS 2018: освещение ~17 % (208 млрд kWh) электропотребления коммерческих зданий (EIA FAQ 99)"}
-    manufacturing: {value: 0.06, unit: fraction, source: "EIA MECS 2018: освещение предприятий ~6 % электропотребления промышленности США (EIA FAQ 99)"}
+    note: "lighting of industrial facilities = lighting_fraction x (share of lighting in industry / share in buildings); the share in buildings is by kWh of residential and commercial (D-042)"
+    residential: {value: 0.06, unit: fraction, lighting_kwh_billion: 81.0, source: "EIA RECS 2020: lighting is ~6 % (81 billion kWh) of electricity use in US homes (EIA FAQ 99)"}
+    commercial: {value: 0.17, unit: fraction, lighting_kwh_billion: 208.0, source: "EIA CBECS 2018: lighting is ~17 % (208 billion kWh) of electricity use in commercial buildings (EIA FAQ 99)"}
+    manufacturing: {value: 0.06, unit: fraction, source: "EIA MECS 2018: facility lighting is ~6 % of electricity use in US industry (EIA FAQ 99)"}
   footprint:
-    note: "D-045, D-066: центры кварталов зоны выбираются по клеткам рабочей сетки (64 ppd: 474 m) внутри радиуса r90; вес клетки = пригодность^a x exp(-d/s) (профиль Кларка), s из r90; внутри клетки - равномерный сдвиг; вокруг центров - отдельные светильники (scenario.emission.lamps). Огни огибают кратеры и склоны."
-    reference_radius_m: {value: 1000.0, unit: m, source: "радиус площадки базового комплекса (scenario.sites.site_footprint_m / 2) при мощности scenario.growth.maximum_power_kw"}
-    area_exponent: {value: 0.6667, unit: dimensionless, source: "площадь города растёт как население в степени 2/3 (Bettencourt 2013, Science 340, 1438); r90 ~ (мощность)^(1/3); ГИПОТЕЗА для лунных посёлков (перенесено из render.lights)"}
-    light_fraction: {value: 0.9, unit: fraction, source: "доля света внутри r90 (перенесено из render.lights); экспоненциальная плотность Кларка (Clark 1951)"}
-    search_factor: {value: 1.5, unit: ratio, source: "клетки ищутся до 1.5 x r90 (численный параметр)"}
-    terrain_exponent: {value: 2.0, unit: dimensionless, source: "предпочтение ровных пригодных клеток внутри площадки (как habitat_exponent расселения); ГИПОТЕЗА"}
+    note: "D-045, D-066: quarter centres of a zone are chosen among working-grid cells (64 ppd: 474 m) inside radius r90; cell weight = suitability^a x exp(-d/s) (Clark profile), s from r90; inside a cell the shift is uniform; individual lamps stand around the centres (scenario.emission.lamps). The lights bend around craters and slopes."
+    reference_radius_m: {value: 1000.0, unit: m, source: "footprint radius of the base complex (scenario.sites.site_footprint_m / 2) at power scenario.growth.maximum_power_kw"}
+    area_exponent: {value: 0.6667, unit: dimensionless, source: "city area grows as population to the power 2/3 (Bettencourt 2013, Science 340, 1438); r90 ~ (power)^(1/3); HYPOTHESIS for lunar settlements (moved from render.lights)"}
+    light_fraction: {value: 0.9, unit: fraction, source: "fraction of light inside r90 (moved from render.lights); exponential Clark density (Clark 1951)"}
+    search_factor: {value: 1.5, unit: ratio, source: "cells are searched for up to 1.5 x r90 (numerical parameter)"}
+    terrain_exponent: {value: 2.0, unit: dimensionless, source: "preference for flat suitable cells inside the footprint (like habitat_exponent of the settlement model); HYPOTHESIS"}
   lamps:
-    note: "D-066: свет зоны (жильё, промзона, энергоблок, площадка, предприятие) - отдельные светильники, собранные в кварталы: кластерный процесс Неймана - Скотта (центры кварталов по профилю Кларка и рельефу, светильники вокруг центра по нормальному закону); поток светильника логнормальный, сумма по зоне равна свету зоны"
-    lamp_flux_lm: {value: 5000.0, unit: lm, source: "уличные LED-светильники демонстрации DOE GATEWAY в Портленде: 3 700 - 5 712 lm по данным производителей (PNNL для DOE, OSTI 1220102, https://www.osti.gov/servlets/purl/1220102); число светильников зоны = свет зоны / 5000 lm"}
-    minimum_per_zone: {value: 3, unit: count, source: "даже малая зона - несколько светильников (вход, площадка, мачта); ГИПОТЕЗА"}
-    maximum_per_zone: {value: 512, unit: count, source: "потолок числа источников на зону (численный параметр): выше него источник представляет несколько светильников; кварталы мельче пикселя кадра (424 m), поэтому на картинку это не влияет"}
-    lamps_per_quarter: {value: 4, unit: count, source: "светильников на квартал/модульный блок (число кварталов = 1 + Пуассон(N/4 - 1)); было 16 (D-066), уменьшено, чтобы посёлок был скоплением огней в нескольких пикселях, а не одной точкой (D-069); ГИПОТЕЗА"}
-    quarter_sigma_m: {value: 100.0, unit: m, source: "разброс светильников вокруг центра квартала; было 40 m (D-066), 100 m - блок модулей с проездами (D-069); ГИПОТЕЗА"}
-    flux_lognormal_sigma: {value: 1.0, unit: dimensionless, source: "разброс потока светильников и выносных объектов: немного ярких, много тусклых; ХУДОЖЕСТВЕННОЕ РЕШЕНИЕ"}
+    note: "D-066: the light of a zone (housing, industry, power unit, pad, facility) is individual lamps gathered into quarters: a Neyman-Scott cluster process (quarter centres by the Clark profile and terrain, lamps around a centre by a normal law); lamp flux is lognormal, the sum over a zone equals the zone light"
+    lamp_flux_lm: {value: 5000.0, unit: lm, source: "LED street luminaires of the DOE GATEWAY demonstration in Portland: 3,700 - 5,712 lm according to manufacturers (PNNL for DOE, OSTI 1220102, https://www.osti.gov/servlets/purl/1220102); number of lamps in a zone = zone light / 5000 lm"}
+    minimum_per_zone: {value: 3, unit: count, source: "even a small zone has several lamps (entrance, pad, mast); HYPOTHESIS"}
+    maximum_per_zone: {value: 512, unit: count, source: "ceiling on the number of sources per zone (numerical parameter): above it a source stands for several lamps; quarters are smaller than a frame pixel (424 m), so the picture is not affected"}
+    lamps_per_quarter: {value: 4, unit: count, source: "lamps per quarter/module block (number of quarters = 1 + Poisson(N/4 - 1)); it was 16 (D-066), reduced so that a settlement is a cluster of lights over several pixels rather than one point (D-069); HYPOTHESIS"}
+    quarter_sigma_m: {value: 100.0, unit: m, source: "spread of lamps around the quarter centre; it was 40 m (D-066), 100 m is a block of modules with streets (D-069); HYPOTHESIS"}
+    flux_lognormal_sigma: {value: 1.0, unit: dimensionless, source: "spread of the flux of lamps and outposts: a few bright, many faint; ARTISTIC CHOICE"}
   settlement_zones:
-    note: "D-066: посёлок - группа разнесённых зон вокруг жилого ядра: промзона, энергоблок (реактор), мачта связи, площадка (только у городов), выносные объекты, проезды между ними; доли света нормируются по имеющимся у посёлка зонам, полный свет посёлка не меняется"
-    separation_km: {value: 0.9, unit: km, source: "промзона и энергоблок не ближе 0.9 km к ядру и друг к другу: два пикселя финального кадра в центре диска (2 x 0.424 km), чтобы зоны не сливались в одну точку; ХУДОЖЕСТВЕННОЕ РЕШЕНИЕ в пределах колец ниже"}
-    power_offset_km: {value: [1.0, 2.0], unit: km, source: "реактор Fission Surface Power ставят не ближе 1 km от потребителей: теневая защита рассчитана на дозу экипажа < 5 rem/год (гамма + нейтроны, 100 % присутствия) на 1 km (Oleson et al., A Deployable 40 kWe Lunar Fission Surface Power Concept, NASA GRC, NETS-2022, NTRS 20220004670, https://ntrs.nasa.gov/citations/20220004670); верхняя граница 2 km - ГИПОТЕЗА"}
-    mast_offset_km: {value: [0.3, 1.5], unit: km, source: "мачта связи - на лучшей клетке пригодности comms_relay (видимость Земли и ровность) рядом с ядром; ГИПОТЕЗА"}
+    note: "D-066: a settlement is a group of separated zones around the housing core: industry, power unit (reactor), communication mast, pad (towns only), outposts, streets between them; light shares are normalised over the zones the settlement has, its total light does not change"
+    separation_km: {value: 0.9, unit: km, source: "industry and the power unit are no closer than 0.9 km to the core and to each other: two pixels of the final frame at the disk centre (2 x 0.424 km), so that zones do not merge into one point; ARTISTIC CHOICE within the rings below"}
+    power_offset_km: {value: [1.0, 2.0], unit: km, source: "a Fission Surface Power reactor is placed no closer than 1 km to consumers: the shadow shield is designed for a crew dose < 5 rem/year (gamma + neutrons, 100 % occupancy) at 1 km (Oleson et al., A Deployable 40 kWe Lunar Fission Surface Power Concept, NASA GRC, NETS-2022, NTRS 20220004670, https://ntrs.nasa.gov/citations/20220004670); the upper bound of 2 km is a HYPOTHESIS"}
+    mast_offset_km: {value: [0.3, 1.5], unit: km, source: "the communication mast is on the best comms_relay suitability cell (Earth visibility and flatness) near the core; HYPOTHESIS"}
   outposts:
-    note: "D-066: выносные объекты (шахты, ретрансляторы, научные точки) в пределах поездки ровера от посёлка; свет берётся из доли outposts света посёлка"
-    note_d068: "D-068: выносные объекты по назначению (разведка/добыча, наука, ретрансляторы, грузовые площадки) - у каждого свой слой пригодности и своё число светильников; места тянутся к трассам сети (ленточная застройка вдоль дорог, как на ночных снимках Земли)"
-    persons_per_outpost: {value: 20.0, unit: person, source: "число выносных объектов посёлка = Пуассон(население / 20); было 50 (D-066) и 30 (D-068), уменьшено ради мелкой россыпи (D-069); ГИПОТЕЗА"}
-    distance_scale_km: {value: 15.0, unit: km, source: "объекты гуще у посёлка: вес exp(-d/15 km) - половина радиуса ровера, как местное движение (scenario.emission.traffic.local_scale_km); внешний радиус - scenario.sites.rover_radius_km"}
-    sigma_m: {value: 30.0, unit: m, source: "разброс светильников объекта; ГИПОТЕЗА"}
-    road_weight: {value: 4.0, unit: dimensionless, source: "вес места x (1 + 4 exp(-d / 2 km)), d - расстояние до трассы сети: у дороги место в 5 раз вероятнее; ГИПОТЕЗА о силе эффекта (D-068)"}
-    road_scale_km: {value: 2.0, unit: km, source: "масштаб притяжения к трассе; ГИПОТЕЗА (D-068)"}
-    road_vertex_step_km: {value: 0.5, unit: km, source: "шаг точек трасс для поиска расстояния до дороги (численный параметр)"}
-    road_candidate_factor: {value: 20, unit: count, source: "притяжение к трассе учитывается перевыборкой: сначала 20 кандидатов на место по рельефу, затем выбор с весом дороги (численный параметр)"}
+    note: "D-066: outposts (mines, relays, science sites) within a rover drive of the settlement; their light is taken from the outposts share of the settlement light"
+    note_d068: "D-068: outposts by purpose (prospecting/mining, science, relays, cargo pads) - each has its own suitability layer and number of lamps; places are drawn towards network routes (ribbon development along roads, as in night images of Earth)"
+    persons_per_outpost: {value: 20.0, unit: person, source: "number of outposts of a settlement = Poisson(population / 20); it was 50 (D-066) and 30 (D-068), reduced for a finer scatter of lights (D-069); HYPOTHESIS"}
+    distance_scale_km: {value: 15.0, unit: km, source: "outposts are denser near the settlement: weight exp(-d/15 km) - half the rover radius, like local traffic (scenario.emission.traffic.local_scale_km); the outer radius is scenario.sites.rover_radius_km"}
+    sigma_m: {value: 30.0, unit: m, source: "spread of the lamps of an outpost; HYPOTHESIS"}
+    road_weight: {value: 4.0, unit: dimensionless, source: "weight of a place x (1 + 4 exp(-d / 2 km)), d is the distance to a network route: a place by the road is 5 times more likely; HYPOTHESIS about the strength of the effect (D-068)"}
+    road_scale_km: {value: 2.0, unit: km, source: "scale of the attraction to a route; HYPOTHESIS (D-068)"}
+    road_vertex_step_km: {value: 0.5, unit: km, source: "step of route points for finding the distance to a road (numerical parameter)"}
+    road_candidate_factor: {value: 20, unit: count, source: "attraction to a route is applied by resampling: first 20 candidates per place by terrain, then a choice with the road weight (numerical parameter)"}
     functions:
-      note: "доли назначений - ГИПОТЕЗА; слой пригодности - из 03_suitability (отсутствующие на сетке слои пропускаются); внешний радиус - scenario.sites.rover_radius_km"
-      prospect: {share: {value: 0.35, unit: share, source: "разведка и пробная добыча; ГИПОТЕЗА"}, layers: {value: [ilmenite_plant, helium3_field, metallurgy, ice_mine], unit: layer, source: "лучший из ресурсных слоёв"}, inner_radius_km: {value: 3.0, unit: km, source: "за пределами площадки посёлка; ГИПОТЕЗА"}, lamps: {value: [2, 5], unit: count, source: "ГИПОТЕЗА"}, cct_k: {value: 4000, unit: K, source: "промышленное освещение; ГИПОТЕЗА"}}
-      science: {share: {value: 0.25, unit: share, source: "научные станции; ГИПОТЕЗА"}, layers: {value: [habitat], unit: layer, source: "доступные ровные места"}, inner_radius_km: {value: 3.0, unit: km, source: "ГИПОТЕЗА"}, lamps: {value: [1, 3], unit: count, source: "ГИПОТЕЗА"}, cct_k: {value: 3000, unit: K, source: "жилой модуль станции; ГИПОТЕЗА"}}
-      relay: {share: {value: 0.20, unit: share, source: "ретрансляторы и обслуживание сети; ГИПОТЕЗА"}, layers: {value: [comms_relay], unit: layer, source: "видимость Земли и ровность"}, inner_radius_km: {value: 3.0, unit: km, source: "ГИПОТЕЗА"}, lamps: {value: [1, 2], unit: count, source: "ГИПОТЕЗА"}, cct_k: {value: 4000, unit: K, source: "ГИПОТЕЗА"}}
-      cargo_pad: {share: {value: 0.20, unit: share, source: "грузовые посадочные площадки; ГИПОТЕЗА"}, layers: {value: [spaceport], unit: layer, source: "ровные площадки"}, inner_radius_km: {value: 2.0, unit: km, source: "не ближе 2 km к посёлку: выброс реголита струёй двигателя (NASA 2011, scenario.emission.spaceport_offset_km)"}, lamps: {value: [3, 5], unit: count, source: "ГИПОТЕЗА"}, cct_k: {value: 5000, unit: K, source: "как площадки; ГИПОТЕЗА"}}
+      note: "the shares of purposes are a HYPOTHESIS; the suitability layer is from 03_suitability (layers missing on a grid are skipped); the outer radius is scenario.sites.rover_radius_km"
+      prospect: {share: {value: 0.35, unit: share, source: "prospecting and test mining; HYPOTHESIS"}, layers: {value: [ilmenite_plant, helium3_field, metallurgy, ice_mine], unit: layer, source: "best of the resource layers"}, inner_radius_km: {value: 3.0, unit: km, source: "outside the settlement footprint; HYPOTHESIS"}, lamps: {value: [2, 5], unit: count, source: "HYPOTHESIS"}, cct_k: {value: 4000, unit: K, source: "industrial lighting; HYPOTHESIS"}}
+      science: {share: {value: 0.25, unit: share, source: "science stations; HYPOTHESIS"}, layers: {value: [habitat], unit: layer, source: "accessible flat places"}, inner_radius_km: {value: 3.0, unit: km, source: "HYPOTHESIS"}, lamps: {value: [1, 3], unit: count, source: "HYPOTHESIS"}, cct_k: {value: 3000, unit: K, source: "housing module of the station; HYPOTHESIS"}}
+      relay: {share: {value: 0.20, unit: share, source: "relays and network maintenance; HYPOTHESIS"}, layers: {value: [comms_relay], unit: layer, source: "Earth visibility and flatness"}, inner_radius_km: {value: 3.0, unit: km, source: "HYPOTHESIS"}, lamps: {value: [1, 2], unit: count, source: "HYPOTHESIS"}, cct_k: {value: 4000, unit: K, source: "HYPOTHESIS"}}
+      cargo_pad: {share: {value: 0.20, unit: share, source: "cargo landing pads; HYPOTHESIS"}, layers: {value: [spaceport], unit: layer, source: "flat sites"}, inner_radius_km: {value: 2.0, unit: km, source: "no closer than 2 km to the settlement: regolith ejecta from engine exhaust (NASA 2011, scenario.emission.spaceport_offset_km)"}, lamps: {value: [3, 5], unit: count, source: "HYPOTHESIS"}, cct_k: {value: 5000, unit: K, source: "same as pads; HYPOTHESIS"}}
   satellites:
-    note: "D-068: посёлки-спутники: часть жителей крупного посёлка живёт в малых поселениях рядом; свет спутников берётся из доли жилого ядра (полный свет посёлка не меняется)"
-    minimum_population: {value: 100, unit: person, source: "спутники есть у посёлков от 100 человек; было 300 (D-068), уменьшено ради мелкой россыпи (D-069); ГИПОТЕЗА"}
-    population_share: {value: 0.3, unit: fraction, source: "доля жителей в спутниках; было 0.2 (D-068); плотность населения спадает от центра (Clark 1951), часть живёт вне ядра; ГИПОТЕЗА о доле (D-069)"}
-    mean_population: {value: 40.0, unit: person, source: "средний спутник ~40 человек (масштаб круглогодичной станции 10-50, scenario.settlements.minimum_population); число = Пуассон(население x доля / 40)"}
-    maximum_count: {value: 6, unit: count, source: "не больше шести спутников - гексагональная схема центральных мест (Christaller 1933), как scenario.settlements.clusters.offspring_mean"}
-    ring_km: {value: [3.0, 15.0], unit: km, source: "от края площадки до половины радиуса ровера; ГИПОТЕЗА"}
-    distance_scale_km: {value: 7.5, unit: km, source: "спутники гуще у ядра: вес exp(-d / 7.5 km); ГИПОТЕЗА"}
+    note: "D-068: satellite villages: part of the population of a large settlement lives in small settlements nearby; the light of satellites is taken from the housing core share (the total light of the settlement does not change)"
+    minimum_population: {value: 100, unit: person, source: "settlements of 100 people or more have satellites; it was 300 (D-068), reduced for a finer scatter of lights (D-069); HYPOTHESIS"}
+    population_share: {value: 0.3, unit: fraction, source: "share of the population in satellites; it was 0.2 (D-068); population density falls off from the centre (Clark 1951), some people live outside the core; HYPOTHESIS about the share (D-069)"}
+    mean_population: {value: 40.0, unit: person, source: "a mean satellite has ~40 people (the scale of a year-round station of 10-50, scenario.settlements.minimum_population); number = Poisson(population x share / 40)"}
+    maximum_count: {value: 6, unit: count, source: "no more than six satellites - hexagonal scheme of central places (Christaller 1933), as scenario.settlements.clusters.offspring_mean"}
+    ring_km: {value: [3.0, 15.0], unit: km, source: "from the edge of the footprint to half the rover radius; HYPOTHESIS"}
+    distance_scale_km: {value: 7.5, unit: km, source: "satellites are denser near the core: weight exp(-d / 7.5 km); HYPOTHESIS"}
   pits:
-    note: "D-068: карьеры у заводов (ильменит, металлургия, лёд): свет там, где тратится энергия, как у харвестеров He-3 (D-055); доля мощности на выемку = (энергия выемки на kg реголита) / (выход кислорода x энергия на kg кислорода)"
-    types: {value: [ilmenite_plant, metallurgy, ice_mine], unit: type, source: "заводы, которые перерабатывают выкопанный реголит; у полей He-3 - харвестеры (D-055)"}
-    oxygen_specific_energy_kwh_per_kg: {value: 24.3, unit: kWh_per_kg, source: "полная цепочка от сухого реголита до жидкого кислорода, водородное восстановление ильменита, 10 % ильменита: 24.3 +- 5.8 kWh/kg (Leger et al. 2025, PNAS 122, e2306146122, doi:10.1073/pnas.2306146122); для металлургии и льда - та же оценка (ГИПОТЕЗА)"}
-    oxygen_yield_fraction: {value: 0.01, unit: fraction, source: "водородное восстановление при 5 % железосодержащих минералов даёт 1 % кислорода от массы реголита (Linne & Gokoglu 2012, NASA, NTRS 20120012846)"}
-    excavation_power_w_per_kg_per_h: {value: 4.0, unit: W_per_kg_per_h, source: "экскаватор RASSOR 2.0: 4 W на 1 kg/h производительности, не меньше 2.7 t реголита в сутки (NASA KSC, NTRS 20210011366)"}
-    front_capacity_t_per_h: {value: 100.0, unit: t_per_h, source: "один карьер - фронт машины класса Interlune, 100 t реголита в час (как scenario.emission.harvester_power_kw); число карьеров = 1 + Пуассон(поток реголита / 100 t/h)"}
-    inner_radius_km: {value: 2.0, unit: km, source: "карьер вне площадки завода; внешний радиус - радиус ровера; вес exp(-d / harvester_distance_scale_km); ГИПОТЕЗА"}
-    sigma_m: {value: 150.0, unit: m, source: "размер фронта работ; ГИПОТЕЗА"}
-    maximum_lamps: {value: 64, unit: count, source: "потолок числа источников на карьер (численный параметр)"}
+    note: "D-068: pits at plants (ilmenite, metallurgy, ice): light is where energy is spent, as for He-3 harvesters (D-055); share of power for excavation = (excavation energy per kg of regolith) / (oxygen yield x energy per kg of oxygen)"
+    types: {value: [ilmenite_plant, metallurgy, ice_mine], unit: type, source: "plants that process excavated regolith; He-3 fields have harvesters instead (D-055)"}
+    oxygen_specific_energy_kwh_per_kg: {value: 24.3, unit: kWh_per_kg, source: "full chain from dry regolith to liquid oxygen, hydrogen reduction of ilmenite, 10 % ilmenite: 24.3 +- 5.8 kWh/kg (Leger et al. 2025, PNAS 122, e2306146122, doi:10.1073/pnas.2306146122); the same estimate for metallurgy and ice (HYPOTHESIS)"}
+    oxygen_yield_fraction: {value: 0.01, unit: fraction, source: "hydrogen reduction with 5 % of iron-bearing minerals yields 1 % of oxygen by regolith mass (Linne & Gokoglu 2012, NASA, NTRS 20120012846)"}
+    excavation_power_w_per_kg_per_h: {value: 4.0, unit: W_per_kg_per_h, source: "RASSOR 2.0 excavator: 4 W per 1 kg/h of throughput, at least 2.7 t of regolith per day (NASA KSC, NTRS 20210011366)"}
+    front_capacity_t_per_h: {value: 100.0, unit: t_per_h, source: "one pit is the front of an Interlune-class machine, 100 t of regolith per hour (as scenario.emission.harvester_power_kw); number of pits = 1 + Poisson(regolith flow / 100 t/h)"}
+    inner_radius_km: {value: 2.0, unit: km, source: "a pit is outside the plant footprint; the outer radius is the rover radius; weight exp(-d / harvester_distance_scale_km); HYPOTHESIS"}
+    sigma_m: {value: 150.0, unit: m, source: "size of the working front; HYPOTHESIS"}
+    maximum_lamps: {value: 64, unit: count, source: "ceiling on the number of sources per pit (numerical parameter)"}
   stations:
-    note: "D-068: малые станции (зарядка, укрытие) вдоль дорог и магистралей - огни, нанизанные на трассы"
-    tiers: {value: [trunk_rail_power, road], unit: tier, source: "как scenario.emission.depot_tiers"}
-    spacing_km: {value: 10.0, unit: km, source: "Apollo: поездки на LRV ограничены 9.5 km от модуля - расстояние, которое экипаж может пройти пешком (NASA SP-4204); 10 km принимается как безопасный пеший путь назад (Vos, Gernhardt, Lee 2007, SAE 2007-01-3133, doi:10.4271/2007-01-3133); станция через 10 km - до укрытия не дальше 5 km"}
-    lamps_per_station: {value: [1, 3], unit: count, source: "светильники по scenario.emission.lamps.lamp_flux_lm; ГИПОТЕЗА"}
-    sigma_m: {value: 30.0, unit: m, source: "ГИПОТЕЗА"}
+    note: "D-068: small stations (charging, shelter) along roads and trunk lines - lights strung along routes"
+    tiers: {value: [trunk_rail_power, road], unit: tier, source: "as scenario.emission.depot_tiers"}
+    spacing_km: {value: 10.0, unit: km, source: "Apollo: LRV drives were limited to 9.5 km from the module - the distance a crew can walk (NASA SP-4204); 10 km is taken as a safe walk-back distance (Vos, Gernhardt, Lee 2007, SAE 2007-01-3133, doi:10.4271/2007-01-3133); with a station every 10 km a shelter is never more than 5 km away"}
+    lamps_per_station: {value: [1, 3], unit: count, source: "lamps by scenario.emission.lamps.lamp_flux_lm; HYPOTHESIS"}
+    sigma_m: {value: 30.0, unit: m, source: "HYPOTHESIS"}
   operations:
-    note: "D-068: в момент снимка часть производства не работает - каждый квартал (центр кварталов зоны) или карьер горит с вероятностью active_fraction; свет погасших не учитывается"
-    active_fraction: {value: 0.8, unit: fraction, source: "заводы ISRU в проектах работают 70 % года (Linne & Gokoglu 2012, NTRS 20120012846) и 90 % времени (проект завода кислорода, NASA 1991, NTRS 19910017795); середина - ГИПОТЕЗА"}
-    kinds: {value: [industry, power, plant, pit], unit: kind, source: "производственные зоны; жильё, спутники и площадки горят всегда"}
+    note: "D-068: at the moment of the image part of the industry is idle - each quarter (centre of the zone quarters) or pit is lit with probability active_fraction; the light of the dark ones is not counted"
+    active_fraction: {value: 0.8, unit: fraction, source: "ISRU plants in design studies run 70 % of the year (Linne & Gokoglu 2012, NTRS 20120012846) and 90 % of the time (oxygen plant design, NASA 1991, NTRS 19910017795); the middle is a HYPOTHESIS"}
+    kinds: {value: [industry, power, plant, pit], unit: kind, source: "production zones; housing, satellites and pads are always lit"}
   intra_roads:
-    note: "D-066: освещённые проезды от жилого ядра к промзоне, энергоблоку, мачте и площадке - прямые по дуге большого круга, свет равномерно по длине; поток = меньшее из доли intra_roads света посёлка и плотности фонарей (lamp_flux_lm / lamp_spacing_m) x длина; остаток возвращается зонам посёлка. К выносным объектам - неосвещённые колеи ровера (лучи-спицы от крупных посёлков к сотням объектов выглядели бы ярче междугородних трасс)"
-    note_d068: "D-068: проезды к промзоне, энергоблоку, мачте, площадке и спутникам прокладываются по рельефу на рабочей сетке (474 m, 8 направлений, стоимость уклона как scenario.routing) и сглаживаются; если пути нет - прямая"
-    sample_spacing_km: {value: 0.2, unit: km, source: "как scenario.emission.traffic.sample_spacing_km: сплошная линия после PSF"}
-    lamp_spacing_m: {value: 40.0, unit: m, source: "фонари вдоль проезда через 40 m: 125 klm на km при светильнике 5000 lm; ГИПОТЕЗА"}
-    route_margin_km: {value: 1.0, unit: km, source: "коридор поиска пути вокруг отрезка (численный параметр)"}
-    smoothing_vertices: {value: 3, unit: count, source: "скользящее среднее по 3 вершинам снимает ступеньки сетки; ХУДОЖЕСТВЕННОЕ РЕШЕНИЕ"}
+    note: "D-066: lit streets from the housing core to industry, the power unit, the mast and the pad - straight along a great circle, light uniform along the length; flux = the smaller of the intra_roads share of the settlement light and the street lamp density (lamp_flux_lm / lamp_spacing_m) x length; the rest returns to the settlement zones. Outposts have unlit rover tracks (spokes from large settlements to hundreds of outposts would look brighter than intercity routes)"
+    note_d068: "D-068: streets to industry, the power unit, the mast, the pad and satellites are routed over the terrain on the working grid (474 m, 8 directions, slope cost as scenario.routing) and smoothed; if there is no path, a straight line"
+    sample_spacing_km: {value: 0.2, unit: km, source: "as scenario.emission.traffic.sample_spacing_km: a continuous line after the PSF"}
+    lamp_spacing_m: {value: 40.0, unit: m, source: "street lamps every 40 m: 125 klm per km with a 5000 lm lamp; HYPOTHESIS"}
+    route_margin_km: {value: 1.0, unit: km, source: "corridor of the path search around the segment (numerical parameter)"}
+    smoothing_vertices: {value: 3, unit: count, source: "a moving average over 3 vertices removes grid steps; ARTISTIC CHOICE"}
   settlement_light_share:
-    note: "D-066: доли нормируются по зонам, которые у посёлка есть (площадка только у городов, выносные - если выпали); прежние доли D-042: ядро 0.75, промзона 0.20, площадка 0.05"
-    core: {value: 0.72, unit: share, source: "жилое ядро посёлка; ГИПОТЕЗА (D-042; 0.03 отдано проездам, D-066)"}
-    industry: {value: 0.13, unit: share, source: "промзона и мастерские у ядра; ГИПОТЕЗА (D-042; 0.05 отдано выносным объектам и 0.02 энергоблоку, D-066)"}
-    power: {value: 0.02, unit: share, source: "освещение площадки реактора для обслуживания; ГИПОТЕЗА (D-066)"}
-    outposts: {value: 0.05, unit: share, source: "выносные объекты; ГИПОТЕЗА (D-066)"}
-    intra_roads: {value: 0.03, unit: share, source: "освещённые проезды между зонами посёлка (не больше плотности фонарей scenario.emission.intra_roads); ГИПОТЕЗА (D-066)"}
-    spaceport: {value: 0.05, unit: share, source: "посадочная площадка: маяки и площадка обслуживания, тусклая; только при scenario.settlements.spaceport_minimum_population; ГИПОТЕЗА"}
-  industry_offset_km: {value: [0.5, 2.0], unit: km, source: "промзона вплотную к жилому ядру (не отдельный посёлок в 3-5 km, D-042); ГИПОТЕЗА; с D-066 не ближе settlement_zones.separation_km к ядру"}
-  depot_tiers: {value: [trunk_rail_power, road], unit: tier, source: "депо и укрытия есть на магистралях и дорогах, на колеях - только ретрансляторы"}
-  depot_spacing_km: {value: 60.0, unit: km, source: "депо/зарядка/укрытие от вспышек через два радиуса ровера (scenario.sites.rover_radius_km); ГИПОТЕЗА"}
-  depot_flux_lm: {value: 100000.0, unit: lm, source: "площадка депо ~ пять мачт обслуживания (tower_flux_lm); ГИПОТЕЗА"}
+    note: "D-066: shares are normalised over the zones the settlement has (a pad only in towns, outposts if any were drawn); previous D-042 shares: core 0.75, industry 0.20, pad 0.05"
+    core: {value: 0.72, unit: share, source: "housing core of the settlement; HYPOTHESIS (D-042; 0.03 given to streets, D-066)"}
+    industry: {value: 0.13, unit: share, source: "industry and workshops near the core; HYPOTHESIS (D-042; 0.05 given to outposts and 0.02 to the power unit, D-066)"}
+    power: {value: 0.02, unit: share, source: "lighting of the reactor site for maintenance; HYPOTHESIS (D-066)"}
+    outposts: {value: 0.05, unit: share, source: "outposts; HYPOTHESIS (D-066)"}
+    intra_roads: {value: 0.03, unit: share, source: "lit streets between settlement zones (not above the street lamp density of scenario.emission.intra_roads); HYPOTHESIS (D-066)"}
+    spaceport: {value: 0.05, unit: share, source: "landing pad: beacons and a service area, dim; only with scenario.settlements.spaceport_minimum_population; HYPOTHESIS"}
+  industry_offset_km: {value: [0.5, 2.0], unit: km, source: "industry right next to the housing core (not a separate settlement 3-5 km away, D-042); HYPOTHESIS; since D-066 no closer than settlement_zones.separation_km to the core"}
+  depot_tiers: {value: [trunk_rail_power, road], unit: tier, source: "depots and shelters are on trunk lines and roads, tracks only have relays"}
+  depot_spacing_km: {value: 60.0, unit: km, source: "depot/charging/solar storm shelter every two rover radii (scenario.sites.rover_radius_km); HYPOTHESIS"}
+  depot_flux_lm: {value: 100000.0, unit: lm, source: "a depot site is ~ five service masts (tower_flux_lm); HYPOTHESIS"}
   traffic:
-    note: "D-052: свет фар машин на трассах, усреднённый по времени: число машин в движении = (мощность колонии x доля транспорта) / (расход на km x скорость); машины распределены по связям пропорционально потоку гравитационной модели x длине; на связи свет - непрерывная линия"
-    earth_transport_energy_share: {value: 0.30, unit: fraction, source: "около 30 % энергопотребления США в 2023 г. - перевозка людей и грузов (EIA, Use of energy explained: Energy use for transportation)"}
-    combustion_wheel_efficiency: {value: 0.205, unit: fraction, source: "бензиновый автомобиль доводит до колёс 16-25 % энергии топлива в смешанном цикле (fueleconomy.gov, Where the Energy Goes: Gasoline Vehicles); середина диапазона"}
-    electric_wheel_efficiency: {value: 0.77, unit: fraction, source: "электромобиль доводит до колёс более 77 % энергии из сети (fueleconomy.gov, All-Electric Vehicles); доля энергии на ту же транспортную работу = 0.30 x 0.205 / 0.77; ГИПОТЕЗА: колония тратит на перевозки столько же транспортной работы на единицу энергии, сколько США"}
-    reference_battery_kwh: {value: 8.71, unit: kWh, source: "Apollo LRV: две батареи 36 V по 121 A h (NASA NSSDC, The Apollo Lunar Roving Vehicle) = 2 x 36 x 121 Wh"}
-    reference_range_km: {value: 92.0, unit: km, source: "запас хода LRV 57 миль = 92 km"}
-    reference_loaded_mass_t: {value: 0.70, unit: t, source: "LRV 210 kg + полезная нагрузка 490 kg (NASA NSSDC)"}
-    vehicle_mass_t: {value: 5.0, unit: t, source: "ГИПОТЕЗА: средняя машина сети - герметичный ровер или грузовой тягач; расход = удельный расход LRV на тонну x масса"}
-    speed_km_per_h: {value: 8.0, unit: km_per_h, source: "средняя скорость езды LRV: Apollo 17 - 35.9 km за 4 h 26 min, Apollo 16 - 26.7 km за 3 h 26 min (NASA NSSDC); на накатанных трассах быстрее - тогда машин в движении и света меньше"}
-    vehicle_flux_lm: {value: 3000.0, unit: lm, source: "типичная фарная система автомобиля - две фары по 1500 lm (патент US 10696210, пример 3)"}
-    sample_spacing_km: {value: 0.2, unit: km, source: "свет движущихся машин, усреднённый по времени, - непрерывная линия; шаг выборки 0.2 km - половина пикселя кадра 8192 px в центре диска (0.42 km), чтобы после PSF линия была сплошной, а не пунктиром (D-061; было 1 km)"}
-    local_share: {value: 0.5, unit: fraction, source: "доля пробега связи, приходящаяся на местные поездки у её концов (остальное - транзит, равномерно по длине); полный пробег связи не меняется; ГИПОТЕЗА (D-061)"}
-    local_scale_km: {value: 15.0, unit: km, source: "местное движение убывает от посёлка как exp(-d/15 km): половина радиуса ровера (scenario.sites.rover_radius_km = 30 km), вес конца - масса узла гравитационной модели; ГИПОТЕЗА (D-061)"}
-    check_us_vehicle_miles: {value: 3.263739e+12, unit: mile, source: "пробег всех машин США за 2023 г. 3 263 739 млн миль (FHWA, Traffic Volume Trends, December 2023); только для сверки пробега на жителя"}
-    check_us_population: {value: 334914895, unit: person, source: "население США на 1 июля 2023 (U.S. Census Bureau, Vintage 2023); только для сверки"}
+    note: "D-052: headlights of vehicles on routes, averaged over time: number of moving vehicles = (colony power x transport share) / (use per km x speed); vehicles are distributed over links in proportion to the gravity model flow x length; light on a link is a continuous line"
+    earth_transport_energy_share: {value: 0.30, unit: fraction, source: "about 30 % of US energy use in 2023 was moving people and goods (EIA, Use of energy explained: Energy use for transportation)"}
+    combustion_wheel_efficiency: {value: 0.205, unit: fraction, source: "a petrol car delivers 16-25 % of the fuel energy to the wheels in the combined cycle (fueleconomy.gov, Where the Energy Goes: Gasoline Vehicles); middle of the range"}
+    electric_wheel_efficiency: {value: 0.77, unit: fraction, source: "an electric car delivers more than 77 % of grid energy to the wheels (fueleconomy.gov, All-Electric Vehicles); energy share for the same transport work = 0.30 x 0.205 / 0.77; HYPOTHESIS: the colony spends as much transport work per unit of energy as the USA"}
+    reference_battery_kwh: {value: 8.71, unit: kWh, source: "Apollo LRV: two 36 V batteries of 121 A h each (NASA NSSDC, The Apollo Lunar Roving Vehicle) = 2 x 36 x 121 Wh"}
+    reference_range_km: {value: 92.0, unit: km, source: "LRV range 57 miles = 92 km"}
+    reference_loaded_mass_t: {value: 0.70, unit: t, source: "LRV 210 kg + payload 490 kg (NASA NSSDC)"}
+    vehicle_mass_t: {value: 5.0, unit: t, source: "HYPOTHESIS: the average network vehicle is a pressurised rover or a cargo hauler; use = specific LRV use per tonne x mass"}
+    speed_km_per_h: {value: 8.0, unit: km_per_h, source: "mean LRV driving speed: Apollo 17 - 35.9 km in 4 h 26 min, Apollo 16 - 26.7 km in 3 h 26 min (NASA NSSDC); faster on established routes - then there are fewer moving vehicles and less light"}
+    vehicle_flux_lm: {value: 3000.0, unit: lm, source: "a typical car headlight system is two lamps of 1500 lm (patent US 10696210, example 3)"}
+    sample_spacing_km: {value: 0.2, unit: km, source: "light of moving vehicles averaged over time is a continuous line; the sampling step of 0.2 km is half a pixel of the 8192 px frame at the disk centre (0.42 km), so that the line is solid after the PSF, not dashed (D-061; it was 1 km)"}
+    local_share: {value: 0.5, unit: fraction, source: "share of link mileage that falls on local trips at its ends (the rest is transit, uniform along the length); total link mileage does not change; HYPOTHESIS (D-061)"}
+    local_scale_km: {value: 15.0, unit: km, source: "local traffic falls off from a settlement as exp(-d/15 km): half the rover radius (scenario.sites.rover_radius_km = 30 km), the weight of an end is the node mass of the gravity model; HYPOTHESIS (D-061)"}
+    check_us_vehicle_miles: {value: 3.263739e+12, unit: mile, source: "mileage of all US vehicles in 2023: 3,263,739 million miles (FHWA, Traffic Volume Trends, December 2023); only for checking mileage per person"}
+    check_us_population: {value: 334914895, unit: person, source: "US population on 1 July 2023 (U.S. Census Bureau, Vintage 2023); for checking only"}
   cct_k:
-    settlement: {value: 3000, unit: K, source: "тёплый свет жилых зон; ХУДОЖЕСТВЕННОЕ РЕШЕНИЕ с обоснованием (циркадная гигиена)"}
-    industry: {value: 4000, unit: K, source: "промзона посёлка; ГИПОТЕЗА"}
-    plant: {value: 4000, unit: K, source: "промышленное освещение; ГИПОТЕЗА"}
-    spaceport: {value: 5000, unit: K, source: "площадки и маяки; ГИПОТЕЗА"}
-    road: {value: 4000, unit: K, source: "ГИПОТЕЗА"}
-    harvester: {value: 5000, unit: K, source: "ГИПОТЕЗА"}
-    traffic: {value: 5000, unit: K, source: "светодиодные фары холодного белого света; ГИПОТЕЗА"}
-    power: {value: 4000, unit: K, source: "площадка реактора - промышленное освещение, как промзона; ГИПОТЕЗА (D-066)"}
-    outpost: {value: 4000, unit: K, source: "выносные объекты - промышленное освещение; ГИПОТЕЗА (D-066)"}
-    intra_road: {value: 4000, unit: K, source: "уличное освещение проездов внутри посёлка, как road; ГИПОТЕЗА (D-066)"}
-    satellite: {value: 3000, unit: K, source: "жильё посёлков-спутников, как settlement (D-068)"}
-    pit: {value: 4000, unit: K, source: "карьеры - промышленное освещение (D-068); ГИПОТЕЗА"}
-    station: {value: 4000, unit: K, source: "станции вдоль дорог, как road (D-068); ГИПОТЕЗА"}
-    beacon_note: "маяки (kind beacon) - красные, без цветовой температуры: цвет задаётся в render.colorimetry.beacon_chromaticity_xy (D-066)"
+    settlement: {value: 3000, unit: K, source: "warm light of residential zones; ARTISTIC CHOICE with a rationale (circadian hygiene)"}
+    industry: {value: 4000, unit: K, source: "settlement industry; HYPOTHESIS"}
+    plant: {value: 4000, unit: K, source: "industrial lighting; HYPOTHESIS"}
+    spaceport: {value: 5000, unit: K, source: "pads and beacons; HYPOTHESIS"}
+    road: {value: 4000, unit: K, source: "HYPOTHESIS"}
+    harvester: {value: 5000, unit: K, source: "HYPOTHESIS"}
+    traffic: {value: 5000, unit: K, source: "cold white LED headlights; HYPOTHESIS"}
+    power: {value: 4000, unit: K, source: "reactor site - industrial lighting, as industry; HYPOTHESIS (D-066)"}
+    outpost: {value: 4000, unit: K, source: "outposts - industrial lighting; HYPOTHESIS (D-066)"}
+    intra_road: {value: 4000, unit: K, source: "street lighting inside a settlement, as road; HYPOTHESIS (D-066)"}
+    satellite: {value: 3000, unit: K, source: "housing of satellite villages, as settlement (D-068)"}
+    pit: {value: 4000, unit: K, source: "pits - industrial lighting (D-068); HYPOTHESIS"}
+    station: {value: 4000, unit: K, source: "stations along roads, as road (D-068); HYPOTHESIS"}
+    beacon_note: "beacons (kind beacon) are red, without a colour temperature: the colour is set in render.colorimetry.beacon_chromaticity_xy (D-066)"
 
 sensitivity:
-  run_count: {value: 30, unit: count, source: "размер серии прогонов для оценки устойчивости (промпт 5.9)"}
-  weight_perturbation_fraction: {value: 0.3, unit: fraction, source: "каждый вес критерия умножается на U(0.7, 1.3); ГИПОТЕЗА о неопределённости весов"}
-  network_attraction_km_range: {value: [750.0, 3000.0], unit: km, source: "x0.5..x2 от базового, лог-равномерно"}
-  score_exponent_range: {value: [2.0, 4.0], unit: dimensionless, source: "вокруг базового 3"}
-  rover_radius_km_range: {value: [20.0, 50.0], unit: km, source: "вокруг базового 30 km"}
-  minimum_node_separation_km_range: {value: [90.0, 150.0], unit: km, source: "вокруг базового 120 km"}
-  match_radius_km: {value: 60.0, unit: km, source: "узел сохранился, если в прогоне есть узел того же типа ближе 60 km"}
-  regional_match_radius_km: {value: 150.0, unit: km, source: "район освоен, если в прогоне есть узел любого типа ближе 150 km"}
-  robust_threshold: {value: 0.7, unit: fraction, source: "узел устойчив, если сохраняется в 70 % прогонов"}
-  seed_offset: {value: 1000, unit: count, source: "смещение seed для возмущений"}
+  run_count: {value: 30, unit: count, source: "size of the series of runs for estimating robustness (project brief 5.9)"}
+  weight_perturbation_fraction: {value: 0.3, unit: fraction, source: "every criterion weight is multiplied by U(0.7, 1.3); HYPOTHESIS about the uncertainty of the weights"}
+  network_attraction_km_range: {value: [750.0, 3000.0], unit: km, source: "x0.5..x2 of the baseline, log-uniform"}
+  score_exponent_range: {value: [2.0, 4.0], unit: dimensionless, source: "around the baseline 3"}
+  rover_radius_km_range: {value: [20.0, 50.0], unit: km, source: "around the baseline 30 km"}
+  minimum_node_separation_km_range: {value: [90.0, 150.0], unit: km, source: "around the baseline 120 km"}
+  match_radius_km: {value: 60.0, unit: km, source: "a node is kept if the run has a node of the same type closer than 60 km"}
+  regional_match_radius_km: {value: 150.0, unit: km, source: "an area is developed if the run has a node of any type closer than 150 km"}
+  robust_threshold: {value: 0.7, unit: fraction, source: "a node is robust if it is kept in 70 % of runs"}
+  seed_offset: {value: 1000, unit: count, source: "seed offset for the perturbations"}
